@@ -1,0 +1,13 @@
+node_modules
+data/*.jsonl
+.env
+data/share.json
+data/install-id
+data/report.md
+my-suites/
+data/sessions-report.md
+data/canary.log
+data/*.bak-*
+dist/
+.DS_Store
+*.bak-pre-panel

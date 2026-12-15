@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tollgate</title>
+<style>
+  /* Side panel, Operate mode: graphite neutrals, colour only for status, system type, tabular figures. */
+  :root {
+    --bg: #f3f4f6; --surface: #ffffff; --bar: #e9ebef; --line: #dcdfe5; --line-strong: #c4c9d2;
+    --text: #15171c; --muted: #555b67; --accent: #2b55c9; --accent-bg: #e6ecfb;
+    --ok: #17703f; --ok-bg: #e2f2e8; --warn: #8a5200; --warn-bg: #fbeed6; --bad: #b0241c; --bad-bg: #fce6e4;
+    --idle-bg: #eceef2;
+    --s1: #4467b0; --s2: #b8741f; --s3: #5c8a4f; --s4: #8f8778;
+    --r: 8px; --r-sm: 6px;
+    --t-xs: 11px; --t-sm: 12px; --t-md: 13px; --t-lg: 15px; --t-xl: 22px;
+    --ease: cubic-bezier(.2, .8, .2, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111316; --surface: #191c20; --bar: #15181b; --line: #2a2f36; --line-strong: #3a414a;
+      --text: #e7e9ec; --muted: #9da4af; --accent: #8eaeff; --accent-bg: #1d2742;
+      --ok: #5fcb90; --ok-bg: #14281d; --warn: #f0b552; --warn-bg: #2e2412; --bad: #f4897f; --bad-bg: #351a19;
+      --idle-bg: #1f2328;
+      --s1: #7d9fe0; --s2: #dca25a; --s3: #8fbd80; --s4: #8d8679;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scrollbar-color: var(--line-strong) transparent; scrollbar-width: thin; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--text); font: var(--t-md)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; min-width: 280px; }
+  ::selection { background: var(--accent-bg); color: var(--text); }
+  .num, .big { font-variant-numeric: tabular-nums; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i.sm { width: 13px; height: 13px; }
+
+  /* top bar: always reachable */
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .mark { display: flex; align-items: center; gap: 6px; font-weight: 650; letter-spacing: .01em; color: var(--text); }
+  .mark .i { width: 18px; height: 18px; }
+  @media (max-width: 359px) { .mark span { display: none; } }
+  select, input { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); padding: 5px 8px; min-width: 0; transition: border-color .15s var(--ease); }
+  select:hover, input:hover { border-color: var(--muted); }
+  .bar select { flex: 1; font-size: var(--t-sm); padding: 4px 6px; }
+  .iconbtn { display: inline-grid; place-items: center; width: 30px; height: 28px; flex: none; color: var(--muted); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-sm); cursor: pointer; transition: color .15s var(--ease), background .15s var(--ease), border-color .15s var(--ease); }
+  .iconbtn:hover { color: var(--text); border-color: var(--muted); }
+  .iconbtn:active { transform: translateY(1px); }
+  .iconbtn[aria-pressed="true"] { color: var(--accent); background: var(--accent-bg); border-color: var(--accent); }
+
+  main { padding: 10px 12px 4px; }
+
+  /* verdict: what to do right now */
+  .verdict { display: grid; grid-template-columns: auto 1fr; gap: 2px 9px; padding: 10px 11px; border-radius: var(--r); margin-bottom: 8px; background: var(--ok-bg); color: var(--ok); transition: background .2s var(--ease), color .2s var(--ease); }
+  .verdict .i { width: 18px; height: 18px; margin-top: 1px; grid-row: span 2; }
+  .verdict.warn { background: var(--warn-bg); color: var(--warn); }
+  .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+  .verdict.idle { background: var(--idle-bg); color: var(--muted); }
+  .verdict h1 { font-size: var(--t-lg); line-height: 1.3; margin: 0; font-weight: 650; }
+  .verdict p { margin: 0; color: var(--text); font-size: var(--t-sm); }
+
+  /* readout: the numbers you glance at */
+  .readout { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; }
+  .lead { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .lead > div { padding: 9px 11px 10px; min-width: 0; }
+  .lead > div + div { border-left: 1px solid var(--line); }
+  .k { color: var(--muted); font-size: var(--t-xs); display: flex; align-items: center; gap: 4px; }
+  .big { font-size: var(--t-xl); font-weight: 600; line-height: 1.15; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .s { color: var(--muted); font-size: var(--t-xs); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .warn > .big, .warn > .v { color: var(--warn); } .bad > .big, .bad > .v { color: var(--bad); }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+  @media (min-width: 560px) { .facts { grid-template-columns: repeat(4, 1fr); } }
+  .facts > div { padding: 7px 11px 8px; min-width: 0; border-top: 1px solid var(--line); margin-top: -1px; }
+  .v { font-size: var(--t-md); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meter { height: 4px; background: var(--line); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--ok); border-radius: 2px; transition: width .3s var(--ease); }
+  .warn .meter i, .meter.warn i { background: var(--warn); } .bad .meter i, .meter.bad i { background: var(--bad); }
+
+  /* panels */
+  .panel, details.sec { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; }
+  .panel { padding: 9px 11px 10px; }
+  .panel h2 { font-size: var(--t-md); font-weight: 650; margin: 0 0 6px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .panel h2 span { color: var(--muted); font-weight: 400; font-size: var(--t-xs); }
+  details.sec > summary { list-style: none; display: flex; align-items: center; gap: 6px; padding: 9px 11px; cursor: pointer; border-radius: var(--r); user-select: none; transition: background .15s var(--ease); }
+  details.sec > summary::-webkit-details-marker { display: none; }
+  details.sec > summary:hover { background: var(--bg); }
+  details.sec > summary .chev { color: var(--muted); transition: transform .15s var(--ease); }
+  details.sec[open] > summary .chev { transform: rotate(90deg); }
+  details.sec[open] > summary { border-radius: var(--r) var(--r) 0 0; }
+  summary .ttl { font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  summary .sum { margin-left: auto; color: var(--muted); font-size: var(--t-sm); white-space: nowrap; display: flex; align-items: center; gap: 4px; }
+  .body { padding: 2px 11px 10px; }
+
+  .row { display: flex; gap: 10px; justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line); font-size: var(--t-sm); }
+  .body > .row:first-child, .panel h2 + .row { border-top: 0; }
+  .row .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .m { color: var(--muted); white-space: nowrap; }
+  .note { color: var(--muted); font-size: var(--t-sm); margin: 6px 0 0; }
+  .good { color: var(--ok); }
+  span.bad { color: var(--bad); }
+  .stack { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--line); gap: 2px; margin-top: 4px; }
+  .legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 190px)); gap: 3px 12px; margin-top: 8px; font-size: var(--t-sm); }
+  .legend div { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .legend b { font-weight: 500; margin-left: auto; }
+  .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+
+  .limit { padding: 6px 0; border-top: 1px solid var(--line); }
+  .panel h2 + .limit { border-top: 0; padding-top: 0; }
+  .limit .line { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; font-size: var(--t-sm); }
+  .limit .line b { font-weight: 600; }
+  .limit .m { color: var(--muted); white-space: nowrap; font-size: var(--t-xs); }
+  .ahead { color: var(--warn); font-size: var(--t-xs); margin-top: 4px; display: flex; gap: 5px; align-items: flex-start; }
+  .ahead .i { margin-top: 1px; }
+
+  .model { display: flex; align-items: center; gap: 6px; margin: 10px 0 2px; font-weight: 600; }
+  .body > .model:first-child { margin-top: 4px; }
+  .model .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 10.5px; font-weight: 600; border-radius: 999px; padding: 1px 7px; white-space: nowrap; }
+  .tag.you { background: var(--idle-bg); color: var(--text); font-weight: 500; }
+  .tag.ok { background: var(--ok-bg); color: var(--ok); }
+  .tag.drift { background: var(--bad-bg); color: var(--bad); }
+  .tag.collect { background: var(--warn-bg); color: var(--warn); }
+  .model .tag:last-child { margin-left: auto; }
+  .suite { padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--t-sm); }
+  .suite .line { display: flex; flex-wrap: wrap; gap: 0 10px; justify-content: space-between; align-items: baseline; }
+  .suite .line > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .suite .m { color: var(--muted); white-space: nowrap; font-size: var(--t-xs); margin-left: auto; }
+  .suite.drift > .line > span:first-child { color: var(--bad); font-weight: 600; }
+  .bar-sm { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 5px; }
+  .bar-sm i { display: block; height: 100%; background: var(--warn); }
+  .bar-sm.ok i { background: var(--ok); } .bar-sm.bad i { background: var(--bad); }
+  .finding { margin: 6px 0 0; padding: 6px 8px; border-radius: var(--r-sm); background: var(--bad-bg); }
+  .finding b { font-weight: 600; color: var(--bad); }
+  .finding div { color: var(--muted); font-size: var(--t-xs); margin-top: 1px; }
+
+  code { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--idle-bg); border-radius: 4px; padding: 1px 4px; overflow-wrap: anywhere; }
+  kbd { font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--idle-bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; color: var(--text); }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  button.link { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; border-radius: 3px; }
+  button.link:hover { text-decoration-thickness: 2px; }
+
+  form.setup { display: grid; gap: 9px; margin-top: 8px; }
+  form.setup label { display: grid; gap: 4px; font-size: var(--t-sm); color: var(--muted); }
+  form.setup input:focus, form.setup select:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-bg); }
+  form.setup button[type=submit] { font: inherit; font-weight: 600; color: var(--surface); background: var(--text); border: 0; border-radius: var(--r-sm); padding: 7px 10px; cursor: pointer; transition: opacity .15s var(--ease); }
+  form.setup button[type=submit]:hover { opacity: .88; }
+  form.setup button[type=submit]:active { transform: translateY(1px); }
+  form.setup button[disabled] { opacity: .5; cursor: default; }
+  .msg { font-size: var(--t-sm); min-height: 1em; margin: 0; color: var(--muted); display: flex; gap: 5px; align-items: flex-start; }
+  .msg.bad { color: var(--bad); }
+
+  footer { color: var(--muted); font-size: var(--t-xs); padding: 4px 12px 14px; line-height: 1.55; overflow-wrap: anywhere; }
+  footer a { display: inline-flex; align-items: center; gap: 3px; }
+  footer button.link { color: inherit; }
+
+  .empty { text-align: center; color: var(--muted); padding: 28px 12px; font-size: var(--t-sm); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: 8px; }
+  .empty .i { width: 22px; height: 22px; display: block; margin: 0 auto 8px; }
+  .skel { display: grid; gap: 8px; }
+  .skel i { display: block; height: 14px; border-radius: 4px; background: var(--line); animation: pulse 1.2s ease-in-out infinite alternate; }
+  .skel i:nth-child(1) { height: 52px; } .skel i:nth-child(2) { height: 96px; } .skel i:nth-child(3) { height: 64px; }
+  @keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
+  .offline { display: flex; gap: 6px; align-items: flex-start; color: var(--bad); }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mark" viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M3 21h4"/><path d="M5 8h15a1 1 0 0 1 0 3H5"/><path d="M10 8l-2 3M15 8l-2 3M20 8l-2 3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-bell-off" viewBox="0 0 24 24"><path d="M8.7 3.6A6 6 0 0 1 18 8c0 2.6.4 4.5 1 5.9"/><path d="M17 17H3s3-2 3-9c0-.5.1-1 .2-1.5"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M10 9v6M14 9v6"/></symbol>
+  <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14L21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.8 4H7.2a2 2 0 0 0-1.7 1.1z"/></symbol>
+</svg>
+<header class="bar">
+  <span class="mark"><svg class="i" aria-hidden="true"><use href="#i-mark"/></svg><span>Tollgate</span></span>
+  <select id="pick" aria-label="Session"></select>
+  <button class="iconbtn" id="bell" aria-pressed="false" aria-label="Desktop alerts" title="Desktop notifications when there's something to act on"></button>
+</header>
+<main id="app"><div id="live"><div class="skel" aria-label="Reading your Claude sessions…" role="status"><i></i><i></i><i></i></div></div><div id="limits"></div><div id="setup"></div><div id="detail"></div></main>
+<footer id="foot"></footer>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (x) => x == null ? "?" : x >= 10 ? `$${x.toFixed(1)}` : x >= 0.1 ? `$${x.toFixed(2)}` : `$${x.toFixed(3)}`;
+const kt = (n) => `${Math.round(n / 1000)}k`;
+const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const clock = (ms) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+const ago = (ms) => { const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`; };
+const model = (id) => String(id ?? "").replace(/^claude-/, "").replace(/-\d{8}$/, "").replace(/\[.*\]$/, "")
+  .replace(/^(\w+)-(\d+)-(\d+)$/, (_, n, a, b) => `${n[0].toUpperCase()}${n.slice(1)} ${a}.${b}`)
+  .replace(/^(\w+)-(\d+)$/, (_, n, a) => `${n[0].toUpperCase()}${n.slice(1)} ${a}`);
+const normalize = (id) => String(id ?? "").replace(/\[.*?\]$/, "").replace(/-\d{8}$/, "");
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const icon = (name, cls = "") => `<svg class="i ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+// first load of an app window: dock it flush right at full usable height (the launcher usually already
+// did; this covers browsers that ignore its flags and non-Mac systems). Once per window, so a width you
+// pick afterwards survives reloads.
+(function dock() {
+  try {
+    if (sessionStorage.getItem("tg-docked")) return;
+    sessionStorage.setItem("tg-docked", "1");
+    const appWindow = window.toolbar?.visible === false || window.menubar?.visible === false;
+    if (!appWindow) return;
+    const w = Math.min(340, screen.availWidth);
+    window.resizeTo(w, screen.availHeight);
+    window.moveTo((screen.availLeft ?? 0) + screen.availWidth - w, screen.availTop ?? 0);
+  } catch { /* a normal tab, or the browser said no */ }
+})();
+
+const EXPIRING_SOON_MS = 120_000; // warn this long before the cache lapses
+let state = null;
+let follow = true;           // follow the most recently active session
+let chosen = null;
+let alerts = store.get("tg-alerts") === "1" && "Notification" in window && Notification.permission === "granted";
+const notified = new Set();
+let firstRender = true;
+
+/** What the banner says right now. Server advice, plus the one thing only a live window can do: warn before the cache expires. */
+function verdict(st) {
+  const l = st.live;
+  if (!l || l.empty) return { cls: "idle", title: "No turns yet", body: "Send a message in Claude Code and this fills in." };
+  const left = l.cacheExpiresAt - Date.now();
+  const warm = left > 0;
+  const a = st.advice;
+  if (!warm && l.context > 50_000) {
+    return { key: "cold", cls: "bad", title: "Start fresh or /compact first",
+      body: `The cache expired, so your next message re-sends all ${kt(l.context)} tokens at write price (≈${usd(l.nextColdUsd)}). A new session or /compact is cheaper.` };
+  }
+  if (warm && l.context > 50_000 && left < EXPIRING_SOON_MS) {
+    return { key: `expiring:${l.cacheExpiresAt}`, cls: "warn", icon: "clock", title: `Cache expires in ${mmss(left)}`,
+      body: `Reply before ${clock(l.cacheExpiresAt)} and the next turn costs ≥${usd(l.nextWarmUsd)}. After that it's ≈${usd(l.nextColdUsd)}.` };
+  }
+  if (a?.kind === "rebuilt") {
+    const why = l.lastMiss?.cause === "idle" ? "the break was longer than the cache lasts" : "the model or settings changed";
+    return { key: "rebuilt", cls: "warn", title: "Last turn rebuilt the cache",
+      body: `It cost ${usd(l.lastMiss?.excessUsd)} extra because ${why}. Nothing to do now; the cache is warm again.` };
+  }
+  if (a?.kind === "big") {
+    return { key: "big", cls: "warn", title: "Context is getting big",
+      body: `Every turn re-reads all ${kt(l.context)} tokens (≥${usd(l.nextWarmUsd)} each). At your next stopping point, /compact or start a new session.` };
+  }
+  if (!warm) return { cls: "idle", title: "Cache expired", body: `The context is small (${kt(l.context)}), so the next turn is cheap anyway: ≈${usd(l.nextColdUsd)}.` };
+  return { cls: "", title: "Keep going", body: `The cache is warm for another ${mmss(left)}. The next turn costs at least ${usd(l.nextWarmUsd)}.` };
+}
+const LEVEL_ICON = { "": "check", warn: "alert", bad: "alert", idle: "pause" };
+
+const day = (ms) => new Date(ms).toLocaleDateString([], { month: "short", day: "numeric" });
+const dur = (ms) => { const h = ms / 3600_000; return h < 1 ? `${Math.max(1, Math.round(ms / 60000))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`; };
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const noCI = (t) => String(t).replace(/ \(95% CI[^)]*\)/, "");
+const STALE_MS = 2 * 86400_000;
+const MIN_GAP_MS = 3600_000; // runs closer than this don't capture day-to-day variation
+
+/** Drift on the model this Claude Code session is using: worth a banner of its own. */
+function yourDrift(st) {
+  const ds = (st.health?.series ?? []).filter((s) => s.yours && s.status === "drift");
+  if (!ds.length) return null;
+  const f = ds[0].findings[0];
+  const what = ds.flatMap((s) => s.findings.map((f) => `${f.metric} ${f.direction === "up" ? "rose" : "fell"}`));
+  return { key: `drift:${ds.map((s) => `${s.series}@${s.findings[0]?.alarmAt}`).join(",")}`, cls: "bad",
+    title: `${model(ds[0].model)} behaves differently`,
+    body: `Your canaries caught a change in the model you're using: ${[...new Set(what)].slice(0, 3).join(", ")}${f?.estimatedStartAt ? `, starting around ${day(Date.parse(f.estimatedStartAt))}` : ""}. Details under Model health.` };
+}
+
+const weekday = (ms) => new Date(ms).toLocaleDateString([], { weekday: "short" });
+// today: "15:40"; another day: "Tue 00:40"
+const resetText = (at) => new Date(at).toDateString() === new Date().toDateString() ? clock(at) : `${weekday(at)} ${clock(at)}`;
+
+// ---- collapsible sections: open/closed remembered per viewer; some states force a section open ----
+const SECTION_IDS = ["health", "fit", "money", "rebuilds", "compact", "prompts"];
+const DEFAULT_OPEN = { money: true };
+let openMap = (() => {
+  try {
+    const m = JSON.parse(store.get("tg-open") ?? "{}");
+    return Object.fromEntries(Object.entries(m && typeof m === "object" ? m : {}).filter(([k, v]) => SECTION_IDS.includes(k) && typeof v === "boolean"));
+  } catch { return {}; }
+})();
+const isOpen = (id) => openMap[id] ?? !!DEFAULT_OPEN[id];
+/** A collapsible section: chevron, title, a one-line summary for when it's closed, and the body. */
+function section(id, title, summary, body, { forced = false } = {}) {
+  const open = forced || isOpen(id);
+  return `<details class="sec" data-sec="${id}"${forced ? " data-forced" : ""}${open ? " open" : ""}>
+    <summary>${icon("chevron", "sm chev")}<span class="ttl">${title}</span><span class="sum num">${summary}</span></summary>
+    <div class="body">${body}</div></details>`;
+}
+// toggle doesn't bubble; listen in the capture phase. Re-renders set `open` to the remembered value, so writing it back is a no-op.
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!(d instanceof HTMLDetailsElement) || !d.dataset.sec || "forced" in d.dataset) return;
+  if (openMap[d.dataset.sec] === d.open || (openMap[d.dataset.sec] === undefined && !!DEFAULT_OPEN[d.dataset.sec] === d.open)) return;
+  openMap[d.dataset.sec] = d.open;
+  store.set("tg-open", JSON.stringify(openMap));
+}, true);
+
+/** Pro/Max 5-hour and weekly limits (see limits.mjs for where they come from). Always shown: it's glance material. */
+function limitsSection(st) {
+  const L = st.limits;
+  if (!L) return "";
+  const fresh = L.ageMs < 2 * 60_000;
+  const from = L.source === "claude-code" ? "from Claude Code" : "from the Claude app";
+  let html = `<section class="panel"><h2>Plan limits <span>${from} · ${fresh ? "live" : ago(L.at)}</span></h2>`;
+  for (const [key, name] of [["fiveHour", "5-hour"], ["sevenDay", "Weekly"]]) {
+    const w = L[key];
+    if (!w) continue;
+    const pct = Math.round(w.pct);
+    const cls = pct >= 90 ? "bad" : pct >= 75 ? "" : "ok";
+    html += `<div class="limit"><div class="line"><span><b>${name}</b> <span class="num">${pct}% used</span></span><span class="m num">${w.resetsAt ? `resets ${resetText(w.resetsAt)}` : "reset time unknown"}</span></div>
+      <div class="bar-sm ${cls}"><i style="width:${Math.min(100, w.pct).toFixed(1)}%"></i></div>
+      ${pct >= 100 ? ahead(`Limit reached. Claude Code, Cowork and chats wait until it resets.`) : w.eta ? ahead(`At this pace you'll hit it around ${resetText(w.eta)}.`) : ""}${pct < 100 ? usualText(w.usual) : ""}</div>`;
+  }
+  if (L.source === "claude-app") html += `<p class="note">The Claude app only saves these now and then. For live numbers, use Tollgate's status line in Claude Code in the terminal.</p>`;
+  else if (L.ageMs > 15 * 60_000) html += `<p class="note">Saved the last time Claude Code updated its status line. If you've used Claude since, it's higher now.</p>`;
+  return html + `</section>`;
+}
+const ahead = (text) => `<div class="ahead">${icon("clock", "sm")}<span>${text}</span></div>`;
+
+/** Where a window ends up at your usual pace (learned from when in the day you use Claude), or "". */
+function usualText(u) {
+  if (!u) return "";
+  if (u.eta) return ahead(`At your usual pace you'd run out around ${resetText(u.eta)}.`);
+  const range = u.high - u.low >= 5 ? ` (${u.low}–${Math.min(100, u.high)}%)` : "";
+  return ahead(`At your usual pace it ends around ${Math.min(99, u.endPct)}%${range} when it resets.`);
+}
+
+/** Which model the last week's prompts needed, and the switch for the hint before sending. */
+function fitSection(st) {
+  const f = st.fit;
+  const g = f?.guard;
+  if (!f || ((!f.built || !f.bigPrompts) && f.mode === "off" && !g?.on)) return "";
+  let html = "";
+  if (f.built && f.bigPrompts) {
+    html += `<div class="row"><span class="t">Opus or Fable prompts that were quick ones</span><span class="m num">${f.smallBig} of ${f.bigPrompts}</span></div>`;
+    if (f.smallBig) html += `<div class="row"><span class="t">What those cost · on Sonnet</span><span class="m num">${usd(f.smallBigUsd)} → ~${usd(f.onSonnetUsd)}</span></div>`;
+  }
+  if (f.hints?.scored) html += `<div class="row"><span class="t">Hints that were right</span><span class="m num">${f.hints.right} of ${f.hints.scored}</span></div>`;
+  if (f.hints?.followed) html += `<div class="row"><span class="t">Hints you took · switched back soon after</span><span class="m num">${f.hints.followed} · ${f.hints.backedOut}</span></div>`;
+  if (f.mode !== "off" && f.built && !f.hints?.given && f.by === "model") html += `<p class="note">The hint only speaks up when your own history says a prompt is very likely quick (75%+). On your prompts so far that's rare, so it mostly stays quiet.</p>`;
+  if (f.quiet) html += `<p class="note">The hint was wrong too often for how you work, so it's paused until it gets better.</p>`;
+  const modes = { off: "off", tip: "a tip when a cheaper model would do", ask: "holds such prompts back once (ask first)" };
+  const opts = ["tip", "ask", "off"].filter((m) => m !== f.mode).map((m) => `<button class="link" data-act="hint-${m}">${{ tip: "Tip before sending", ask: "Ask first", off: "Turn off" }[m]}</button>`).join(" · ");
+  html += `<p class="note">Model hint: ${modes[f.mode]}${f.mode !== "off" && !f.installed ? " (its hook is missing from Claude Code's settings)" : ""}. ${f.canToggle ? opts : "Turn on with <code>node tollgate.mjs hint tip</code>."}</p>`;
+  if (g?.on && (g.asked || g.allowed)) html += `<div class="row"><span class="t">Switches the guard asked about · their extra cost</span><span class="m num">${g.asked} · ${usd(g.askedUsd)}</span></div>`;
+  const gOpt = `<button class="link" data-act="${g?.on ? "guard-off" : "guard-on"}">${g?.on ? "Turn off" : "Turn on"}</button>`;
+  html += `<p class="note">Switch guard: ${g?.on ? `on${g.installed ? "" : " (its hook is missing from Claude Code's settings)"}: when you <kbd>/model</kbd> mid-session, the "Switch model?" question says what it costs and when it pays off` : "off. Switching models mid-session makes the new model re-cache the whole conversation; the guard tells you what that costs before you confirm"}. ${f.canToggle ? gOpt : `Turn on with <code>node tollgate.mjs guard on</code>.`}</p>`;
+  if (f.mode === "off") html += `<p class="note">Quick = at most 3 steps, a short answer, no subagents. The hint learns from your own prompts on this computer and only saves a verb, a size and yes/no flags. It can't switch for you: type <kbd>/model sonnet</kbd>.</p>`;
+  const summary = f.built && f.bigPrompts ? `${f.smallBig} of ${f.bigPrompts} quick` : `hint ${f.mode}`;
+  return section("fit", "Model fit", `${summary} · 7 days`, html);
+}
+
+const FEEDBACK = `<a href="/feedback" target="_blank" rel="noopener" title="Opens a GitHub issue for you to read and send">Send feedback${icon("external", "sm")}</a>`;
+const LIMIT_LEVELS = [80, 95, 100];
+/** One notification per window per level, as use crosses 80%, 95% and 100%. */
+function notifyLimits(st) {
+  const L = st.limits;
+  for (const [key, name] of [["fiveHour", "5-hour"], ["sevenDay", "weekly"]]) {
+    const w = L?.[key];
+    if (!w) continue;
+    const level = LIMIT_LEVELS.filter((l) => w.pct >= l).pop();
+    if (!level) continue;
+    const id = `limit|${key}|${w.resetsAt ?? new Date(L.at).toDateString()}|${level}`;
+    if (notified.has(id)) continue;
+    notified.add(id);
+    if (alerts && !firstRender) {
+      const reset = w.resetsAt ? ` It resets ${resetText(w.resetsAt)}.` : "";
+      try { new Notification(level >= 100 ? `Tollgate: ${name} limit reached` : `Tollgate: ${level}% of your ${name} limit used`, { body: `${w.eta && level < 100 ? `At this pace you'll hit it around ${resetText(w.eta)}.` : ""}${reset}`.trim(), tag: `tollgate-limit-${key}` }); } catch {}
+    }
+  }
+}
+
+function healthSection(st) {
+  const h = st.health;
+  if (!h) return "";
+  const wrap = (summary, body, forced = false) => section("health", "Model health", summary, body, { forced });
+  if (!h.available) {
+    return wrap("off", `<p class="note">Start the popup with <code>npm run popup</code> to see whether your models' behaviour has changed.</p>`);
+  }
+  if (!h.series.length && st.setup) {
+    const s = st.setup;
+    if (!s.model && !s.run) return ""; // the setup form above explains it
+    return wrap("waiting for first check", `<p class="note">${s.model ? `Checking ${esc(model(s.model))} at 9:00 and 21:00. ` : ""}Results show here after the first check.</p>${checksLine(st)}`);
+  }
+  if (!h.series.length) {
+    const m = st.live && !st.live.empty ? normalize(st.live.model) : "claude-haiku-5-5";
+    return wrap("no runs yet", `<p class="note">No canary runs yet in <code>${esc(h.path)}</code>. Once or twice a day, run:</p>
+      <p class="note"><code>${esc(h.cmd ?? "npm run canary -- --provider anthropic")} --model ${esc(m)} --budget 0.25</code></p>
+      <p class="note">The budget is a hard cap per invocation; a run of all three suites usually costs a few cents, less on Haiku. After ${h.baseline + 2} runs per suite, Tollgate starts telling you when this model's refusals, formatting, answer length or speed change, with a confidence level and a likely date.</p>`);
+  }
+  const byModel = new Map();
+  for (const s of h.series) { const k = `${s.provider}/${s.model}`; (byModel.get(k) ?? byModel.set(k, []).get(k)).push(s); }
+  let html = "";
+  for (const [, ss] of byModel) {
+    const worst = ss.some((s) => s.status === "drift") ? ["drift", "DRIFT"] : ss.some((s) => s.status === "collecting-baseline") ? ["collect", "learning normal"] : ["ok", "no change"];
+    html += `<div class="model"><span class="name">${esc(model(ss[0].model))}</span>${ss[0].yours ? `<span class="tag you">you're using this</span>` : ""}<span class="tag ${worst[0]}">${worst[1]}</span></div>`;
+    for (const s of ss) html += suiteRow(s);
+    const last = Math.max(...ss.map((s) => s.lastAt ?? 0));
+    if (last && Date.now() - last > STALE_MS) html += `<p class="note">Last run ${dur(Date.now() - last)} ago, so this may be out of date.</p>`;
+  }
+  html += `<p class="note">Alerts are tuned to about 1 false alarm per 90 days per suite, across all its checks. Baseline: first ${h.baseline} runs of each suite.</p>${checksLine(st)}`;
+  const drift = h.series.some((s) => s.status === "drift");
+  const summary = drift ? `<span class="tag drift">DRIFT</span>` : h.series.some((s) => s.status === "collecting-baseline") ? `<span class="tag collect">learning normal</span>` : `<span class="tag ok">no change</span>`;
+  return wrap(summary, html, drift);
+}
+
+/** The scheduled checks and the check started from this window, with buttons to change them. */
+function checksLine(st) {
+  const s = st.setup;
+  if (!s) return "";
+  const parts = [];
+  const r = s.run;
+  if (r && r.exitCode == null) parts.push(`Running a check on ${esc(model(r.model))} now (about a minute)…`);
+  else if (r && r.exitCode !== 0) parts.push(`<span class="bad">The last check failed.</span> Details in <code>~/.tollgate/canary.log</code>.`);
+  else if (r && Date.now() - r.startedAt < 15 * 60_000) parts.push(`Check finished.`);
+  if (s.model) parts.push(`Automatic checks: ${esc(model(s.model))} at 9:00 and 21:00 · <button class="link" data-act="change">change</button> · <button class="link" data-act="stop">stop</button>`);
+  else if (s.canSchedule) parts.push(`<button class="link" data-act="change">Set up automatic checks</button>`);
+  return parts.map((p) => `<p class="note">${p}</p>`).join("");
+}
+
+function loginLine(st) {
+  const s = st.setup;
+  if (!s?.canSchedule) return "";
+  return (s.login
+    ? `<br>Starts when you log in · <button class="link" data-act="login-off">turn off</button>`
+    : `<br>Doesn't start when you log in · <button class="link" data-act="login-on">turn on</button>`)
+    + ` · <button class="link" data-act="quit">quit Tollgate</button>`;
+}
+
+// the setup form lives outside #detail (redrawn every few seconds), so typing isn't wiped
+let setupOpen = false;
+let quitting = false;
+let setupSig = "";
+function renderSetup(st) {
+  const s = st.setup;
+  const want = !!s && (setupOpen || (!s.model && !s.run && !(st.health?.series?.length)));
+  const sig = JSON.stringify([want, s?.key, s?.model, s?.canSchedule]);
+  if (sig === setupSig) return;
+  setupSig = sig;
+  if (!want) { $("setup").innerHTML = ""; return; }
+  const cost = { "claude-haiku-5-5": "about 0.2¢ a check", "claude-sonnet-5-5": "a few cents a check", "claude-opus-5-5": "about 7¢ a check" };
+  const mine = state.live && !state.live.empty ? normalize(state.live.model) : null;
+  const pick = s.model ?? s.models[0]; // cheapest by default; the current session's model is marked
+  $("setup").innerHTML = `<section class="panel"><h2>Set up model health checks <span>optional</span></h2>
+    <p class="note">Tollgate sends the same set of test prompts to a model ${s.canSchedule ? "at 9:00 and 21:00 every day" : "each time you run a check"} and tells you when its answers change. After about 11 days it knows what's normal.</p>
+    <form class="setup" id="setup-form" autocomplete="off">
+      <label><span>Anthropic API key ${s.key ? "(saved; paste a new one only to replace it)" : `(from <b>console.anthropic.com</b> → API keys)`}</span>
+        <input name="key" type="password" placeholder="${s.key ? "Saved" : "sk-ant-..."}" ${s.key ? "" : "required"} spellcheck="false"></label>
+      <label><span>Model to check: the cheapest is fine to start; pick the one you use to watch it</span>
+        <select name="model">${s.models.map((m) => `<option value="${esc(m)}" ${m === pick ? "selected" : ""}>${esc(model(m))}${m === mine ? " (your current session)" : ""}: ${cost[m] ?? ""}</option>`).join("")}</select></label>
+      <button type="submit">${s.canSchedule ? "Start checks" : "Save and run a check"}</button>
+      <p class="msg" id="setup-msg" role="status"></p>
+    </form>
+    <p class="note">The key is saved on this computer only (<code>~/.tollgate/.env</code>, readable only by you) and sent only to Anthropic. The first check runs right away.${s.canSchedule ? "" : " Automatic checks aren't available on this system yet."}</p>
+    ${setupOpen ? `<p class="note"><button class="link" data-act="close">Cancel</button></p>` : ""}
+  </section>`;
+}
+
+async function api(path, body = {}) {
+  try {
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-tollgate": "1" }, body: JSON.stringify(body) });
+    return await r.json();
+  } catch (e) { return { ok: false, error: `Couldn't reach Tollgate (${e.message}).` }; }
+}
+
+document.addEventListener("submit", async (e) => {
+  if (e.target.id !== "setup-form") return;
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector("button[type=submit]"), msg = $("setup-msg");
+  const key = f.elements.key.value.trim();
+  btn.disabled = true;
+  msg.className = "msg"; msg.textContent = key ? "Checking your key with Anthropic…" : "Saving…";
+  const r = await api("/api/setup", { key: key || undefined, model: f.elements.model.value, runNow: true });
+  btn.disabled = false;
+  if (!r.ok) { msg.className = "msg bad"; msg.innerHTML = `${icon("alert", "sm")}<span>${esc(r.error ?? "Something went wrong.")}</span>`; return; }
+  f.elements.key.value = "";
+  setupOpen = false; setupSig = "";
+  refresh();
+});
+
+document.addEventListener("click", async (e) => {
+  const act = e.target.closest?.("[data-act]")?.dataset.act;
+  if (!act) return;
+  if (act === "change") { setupOpen = true; setupSig = ""; renderSetup(state); $("setup").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (act === "close") { setupOpen = false; setupSig = ""; renderSetup(state); return; }
+  if (act === "quit") {
+    if (!confirm("Quit Tollgate? Open it again to restart it.")) return;
+    await api("/api/quit");
+    quitting = true;
+    document.body.innerHTML = `<main><div class="empty">Tollgate has stopped. Open it again to restart it.</div></main>`;
+    return;
+  }
+  if (act.startsWith("hint-")) {
+    const mode = act.slice(5);
+    if (mode !== "off" && !confirm(`This adds a prompt hook to Claude Code's settings (~/.claude/settings.json, backed up first). ${mode === "ask" ? "A prompt that a cheaper model could handle is held back once and put back in the box; press Enter to send it unchanged." : "A one-line tip appears when a cheaper model would do."} It applies to new Claude Code sessions.`)) return;
+    const r = await api("/api/hint", { mode });
+    if (!r.ok) alert(r.error ?? "Something went wrong.");
+    refresh();
+    return;
+  }
+  if (act.startsWith("guard-")) {
+    const enable = act === "guard-on";
+    if (enable && !confirm("This adds a model-switch hook to Claude Code's settings (~/.claude/settings.json, backed up first). When you switch models mid-session, Claude Code's \"Switch model?\" question will say what the switch costs and after how many turns it pays off; a switch that costs next to nothing goes straight through. It applies to new Claude Code sessions.")) return;
+    const r = await api("/api/guard", { enable });
+    if (!r.ok) alert(r.error ?? "Something went wrong.");
+    refresh();
+    return;
+  }
+  if (act === "stop" && !confirm("Stop the automatic checks? Results so far are kept.")) return;
+  const r = act === "stop" ? await api("/api/setup/stop") : await api("/api/login", { enable: act === "login-on" });
+  if (!r.ok) alert(r.error ?? "Something went wrong.");
+  refresh();
+});
+
+function suiteRow(s) {
+  const since = s.lastAt ? `last run ${dur(Date.now() - s.lastAt)} ago` : "";
+  if (s.status === "collecting-baseline") {
+    const left = s.needed - s.runs;
+    const bunched = s.runs >= 2 && s.medianGapMs != null && s.medianGapMs < MIN_GAP_MS;
+    const gap = s.runs >= 2 && !bunched ? s.medianGapMs : 12 * 3600_000;
+    return `<div class="suite"><div class="line"><span>${esc(s.suite)}</span><span class="m num">${s.runs} of ${s.needed} runs · ~${dur(left * gap)} to go</span></div>
+      <div class="bar-sm"><i style="width:${(100 * s.runs / s.needed).toFixed(1)}%"></i></div>
+      ${bunched ? `<p class="note">These runs were only minutes apart. Spread them over days so the baseline sees normal day-to-day variation.</p>` : ""}</div>`;
+  }
+  if (s.status === "ok") {
+    return `<div class="suite"><div class="line"><span>${esc(s.suite)}</span><span class="m">no change · ${s.runs} runs · ${since}</span></div></div>`;
+  }
+  return `<div class="suite drift"><div class="line"><span>${esc(s.suite)}</span><span class="m">${s.runs} runs · ${since}</span></div>
+    ${s.findings.map((f) => `<div class="finding"><b>${esc(cap(f.metric))} ${f.direction === "up" ? "rose" : "fell"}</b>: <span class="num" title="${esc(f.baseline)} → ${esc(f.recent)}">${esc(noCI(f.baseline))} → ${esc(noCI(f.recent))}</span>
+      <div>${[f.estimatedStartAt ? `began around ${day(Date.parse(f.estimatedStartAt))}` : null, `flagged ${day(Date.parse(f.alarmAt))}`, f.probability != null ? `confidence ${f.probability.toFixed(3)}` : null].filter(Boolean).join(" · ")}</div>
+      </div>`).join("")}
+    ${[...new Set(s.findings.flatMap((f) => f.causes))].slice(0, 2).map((c) => `<p class="note">Likely cause: ${esc(c)}</p>`).join("")}</div>`;
+}
+
+function notifyDrift(st) {
+  for (const s of st.health?.series ?? []) {
+    if (s.status !== "drift") continue;
+    const id = `drift|${s.series}|${s.findings[0]?.alarmAt}`;
+    if (notified.has(id)) continue;
+    notified.add(id);
+    const f = s.findings[0];
+    if (alerts && !firstRender && f) {
+      try { new Notification(`Tollgate: ${model(s.model)} drifted (${s.suite})`, { body: `${cap(f.metric)} ${f.direction === "up" ? "rose" : "fell"}: ${noCI(f.baseline)} → ${noCI(f.recent)}`, tag: `tollgate-${s.series}` }); } catch {}
+    }
+  }
+}
+
+function notify(v) {
+  if (!v.key) return;
+  const id = `${state.selected}|${v.key}`;
+  if (notified.has(id)) return;
+  notified.add(id);
+  if (alerts && !firstRender) {
+    try { new Notification(`Tollgate: ${v.title}`, { body: v.body, tag: "tollgate" }); } catch {}
+  }
+}
+
+function renderPicker(st) {
+  // "tollgate · Desktop app", "Cowork" (a Cowork session's project is the app's name)
+  const where = (s) => [...new Set([s.project, s.app].filter(Boolean))].map(esc).join(" · ");
+  const opts = [`<option value="">Following latest${st.sessions[0] ? ` · ${where(st.sessions[0])}` : ""}</option>`]
+    .concat(st.sessions.map((s) => `<option value="${esc(s.id)}">${esc(s.label)} · ${where(s)} · ${ago(s.lastActive)}</option>`));
+  const html = opts.join("");
+  const pick = $("pick");
+  if (pick.dataset.html !== html && document.activeElement !== pick) { pick.innerHTML = html; pick.dataset.html = html; }
+  if (document.activeElement !== pick) pick.value = follow ? "" : chosen ?? "";
+}
+
+/** One label/value cell of the readout. */
+function fact(k, v, s, cls = "", meter = null) {
+  return `<div class="${cls}"><div class="k">${k}</div><div class="v num">${v}</div><div class="s">${s}</div>${meter == null ? "" : `<div class="meter"><i style="width:${Math.min(100, meter * 100).toFixed(1)}%"></i></div>`}</div>`;
+}
+function banner(v, role, ic) {
+  return `<div class="verdict ${v.cls}" role="${role}">${icon(ic)}<h1>${esc(v.title)}</h1><p>${esc(v.body)}</p></div>`;
+}
+
+/** Verdict and readout: redrawn every second so the countdown stays live. */
+function renderLive() {
+  const st = state;
+  if (!st?.selected) return;
+  const l = st.live, v = verdict(st);
+  notify(v);
+
+  let html = banner(v, "status", v.icon ?? LEVEL_ICON[v.cls]);
+  const d = yourDrift(st);
+  if (d) html += banner(d, "alert", "activity");
+  document.title = d ? `⚠ ${d.title} · Tollgate` : v.cls === "bad" || v.cls === "warn" ? `⚠ ${v.title} · Tollgate` : l.empty ? "Tollgate" : `${usd(l.sessionUsd)} · Tollgate`;
+  if (!l.empty) {
+    const left = l.cacheExpiresAt - Date.now(), warm = left > 0;
+    const ctxCls = l.context > st.ctxWarn ? "warn" : "";
+    const cacheCls = !warm ? (l.context > 50_000 ? "bad" : "") : left < EXPIRING_SOON_MS && l.context > 50_000 ? "warn" : "";
+    html += `<div class="readout">
+      <div class="lead">
+        <div class="${cacheCls}"><div class="k">${icon("clock", "sm")}Cache</div><div class="big">${warm ? mmss(left) : "expired"}</div><div class="s">${warm ? `until ${clock(l.cacheExpiresAt)}` : `since ${clock(l.cacheExpiresAt)}`}</div></div>
+        <div class="${warm ? "" : cacheCls}"><div class="k">Next turn</div><div class="big">${warm ? `≥${usd(l.nextWarmUsd)}` : `≈${usd(l.nextColdUsd)}`}</div><div class="s">${warm ? `≈${usd(l.nextColdUsd)} if it expires` : "re-writes the cache"}</div></div>
+      </div>
+      <div class="facts">
+        ${fact("Context", kt(l.context), `warn at ${kt(st.ctxWarn)}`, ctxCls, l.context / st.ctxWarn)}
+        ${fact("This prompt", usd(l.promptUsd), "since your last message")}
+        ${fact("Session", usd(l.sessionUsd), st.subagents?.count ? `+${usd(st.subagents.usd)} in subagents` : `${st.session.turns} turns · ${st.session.prompts} prompts`)}
+        ${fact("Model", esc(model(l.model)), st.session.compactions ? `${st.session.compactions} compaction${st.session.compactions > 1 ? "s" : ""}` : "no compactions")}
+      </div>
+    </div>`;
+  }
+  $("live").innerHTML = html;
+  firstRender = false;
+}
+
+/** Everything below the readout: redrawn when new data arrives. */
+function renderDetail() {
+  const st = state;
+  renderPicker(st);
+  notifyDrift(st);
+  notifyLimits(st);
+  renderSetup(st);
+  $("limits").innerHTML = limitsSection(st);
+  if (!st.selected) {
+    $("live").innerHTML = `<div class="empty">${icon("inbox")}No Claude Code or Cowork sessions in the last week.<br>Start one and it shows up here. Regular Claude chats aren’t saved on this computer, so they never appear.</div>`;
+    $("detail").innerHTML = healthSection(st) + fitSection(st);
+    $("foot").innerHTML = FEEDBACK + loginLine(st);
+    return;
+  }
+  let html = healthSection(st) + fitSection(st);
+  const b = st.breakdown;
+  if (b.total > 0) {
+    const segs = [["Cache reads", b.cacheRead, "--s1"], ["Cache writes", b.cacheWrite, "--s2"], ["Output", b.output, "--s3"], ["Input", b.input, "--s4"]];
+    html += section("money", "Where the money went", usd(b.total), `
+      <div class="stack">${segs.filter((s) => s[1] > 0).map((s) => `<i style="flex:${s[1]};background:var(${s[2]})" title="${s[0]}"></i>`).join("")}</div>
+      <div class="legend">${segs.map((s) => `<div><span class="dot" style="background:var(${s[2]})"></span>${s[0]}<b class="num">${usd(s[1])}</b></div>`).join("")}</div>
+      ${st.subagents?.count ? `<div class="row"><span class="t">Plus ${st.subagents.count} subagent${st.subagents.count > 1 ? "s" : ""} it started</span><span class="m num">+${usd(st.subagents.usd)} → ${usd(b.total + st.subagents.usd)}</span></div>` : ""}
+      ${st.recordedUsd != null ? `<p class="note">Claude Code's own tally for this session: <span class="num">${usd(st.recordedUsd)}</span> (includes subagents).</p>` : ""}
+      ${b.unpriced.length ? `<p class="note">No price known for ${esc(b.unpriced.join(", "))}; those turns count as $0.</p>` : ""}
+      <p class="note">API-equivalent prices. On a subscription this is usage, not a bill.</p>`);
+  }
+
+  const m = st.misses;
+  html += section("rebuilds", "Cache rebuilds", m.count ? `${m.count} · +${usd(m.excessUsd)}` : "none", m.count
+    ? m.recent.map((x) => `<div class="row"><span class="t">${clock(x.ts)} · ${x.cause === "idle" ? "after a break" : "model or settings change"}</span><span class="m num">${kt(x.rewritten)} re-written · +${usd(x.excessUsd)}</span></div>`).join("")
+      + `<p class="note">Breaks longer than the cache lifetime, or switching models mid-session, make the next turn re-write everything.</p>`
+    : `<p class="note good">Every turn reused the cache.</p>`);
+
+  const useful = st.whatIf.filter((w) => w.resets > 0);
+  const best = Math.max(0, ...useful.map((w) => w.netUsd));
+  html += section("compact", "Would compacting have helped?", useful.length ? (best > 0 ? `up to ${usd(best)}` : "no saving") : "nothing to gain", (useful.length
+    ? useful.map((w) => `<div class="row"><span class="t">At ${kt(w.threshold)} (${w.resets}×)</span><span class="m num ${w.netUsd > 0 ? "good" : ""}">${w.netUsd > 0 ? `saves ${usd(w.netUsd)}` : `costs ${usd(-w.netUsd)} more`}</span></div>`).join("")
+    : `<p class="note">The context never got past 100k; nothing to gain.</p>`) + `<p class="note">Upper bound.</p>`);
+
+  if (st.topPrompts.length) {
+    html += section("prompts", "Priciest prompts", usd(st.topPrompts[0].usd), st.topPrompts.map((p) => `<div class="row"><span class="t" title="${esc(p.text)}">${esc(p.text)}</span><span class="m num">${usd(p.usd)}</span></div>`).join(""));
+  }
+
+  $("detail").innerHTML = html;
+  $("foot").innerHTML = `${[...new Set([st.session.cwd ?? st.session.project, st.session.app].filter(Boolean))].map(esc).join(" · ")}<br>Read from your local Claude logs; nothing leaves this machine. Regular Claude chats aren’t saved locally, so they aren’t counted. Updated ${new Date().toLocaleTimeString()}. ${FEEDBACK}${loginLine(st)}`;
+}
+
+async function refresh() {
+  if (quitting) return;
+  try {
+    const r = await fetch(`/api/state?session=${encodeURIComponent(follow ? "" : chosen ?? "")}`, { cache: "no-store" });
+    const next = await r.json();
+    if (next.error) throw new Error(next.error);
+    state = next;
+    renderDetail();
+    renderLive();
+    firstRender = false; // also when there's no session to show (renderLive returns early)
+  } catch (e) {
+    $("foot").innerHTML = `<div class="offline">${icon("alert", "sm")}<span>Can't reach the Tollgate server (${esc(e.message)}). Is Tollgate still running? Open it again to restart it.</span></div>`;
+  }
+}
+
+$("pick").addEventListener("change", (e) => { follow = !e.target.value; chosen = e.target.value || null; refresh(); });
+
+function paintBell() {
+  $("bell").setAttribute("aria-pressed", String(alerts));
+  $("bell").innerHTML = icon(alerts ? "bell" : "bell-off");
+  $("bell").title = alerts ? "Desktop alerts are on. Click to turn them off." : "Desktop notifications when there's something to act on";
+}
+$("bell").addEventListener("click", async () => {
+  if (!("Notification" in window)) { alert("This browser doesn't support desktop notifications."); return; }
+  if (!alerts && Notification.permission !== "granted") {
+    if (await Notification.requestPermission() !== "granted") return;
+  }
+  alerts = !alerts;
+  store.set("tg-alerts", alerts ? "1" : "0");
+  paintBell();
+  if (alerts) try { new Notification("Tollgate alerts are on", { body: "You'll get a notification when it's time to compact, start fresh, or reply before the cache expires.", tag: "tollgate" }); } catch {}
+});
+
+paintBell();
+refresh();
+setInterval(refresh, 3000);
+setInterval(renderLive, 1000); // keep the cache countdown ticking between refreshes
+</script>
+</body>
+</html>

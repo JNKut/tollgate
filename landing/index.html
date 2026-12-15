@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tollgate: know when your AI got worse</title>
+<meta name="description" content="A drop-in proxy for AI apps: statistical alerts when answer quality drops, and hard spending caps per customer that actually hold.">
+<style>
+:root{--bg:#fbfaf7;--ink:#17160f;--muted:#5f5b52;--line:#e5e1d8;--card:#ffffff;--accent:#1d4ed8;--accent-ink:#fff;--ok:#15803d;--bad:#b91c1c;--code:#f3f1ec}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121210;--ink:#eeede8;--muted:#a8a49a;--line:#2b2a26;--card:#1a1a17;--accent:#7ea2ff;--accent-ink:#0b0b0a;--ok:#4ade80;--bad:#f87171;--code:#222220}}
+:root[data-theme="dark"]{--bg:#121210;--ink:#eeede8;--muted:#a8a49a;--line:#2b2a26;--card:#1a1a17;--accent:#7ea2ff;--accent-ink:#0b0b0a;--ok:#4ade80;--bad:#f87171;--code:#222220}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:0 16px}
+header{padding:20px 0;display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:700;letter-spacing:-.02em}
+nav a{color:var(--muted);text-decoration:none;margin-left:18px;font-size:15px}
+.hero{padding:56px 0 40px}
+h1{font-size:clamp(34px,6vw,56px);line-height:1.05;letter-spacing:-.03em;margin:0 0 18px;max-width:14ch}
+.lede{font-size:20px;color:var(--muted);max-width:56ch;margin:0 0 28px}
+form{display:flex;gap:8px;flex-wrap:wrap;max-width:520px}
+input[type=email]{flex:1;min-width:220px;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:inherit}
+button{padding:13px 18px;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;cursor:pointer}
+.fine{font-size:14px;color:var(--muted);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin:40px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+.card h3{margin:0 0 8px;font-size:18px}
+.card p{margin:0;color:var(--muted);font-size:15.5px}
+h2{font-size:28px;letter-spacing:-.02em;margin:64px 0 12px}
+pre{background:var(--code);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.del{color:var(--bad)}.add{color:var(--ok)}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.chart svg{width:100%;height:auto;display:block}
+.legend{font-size:14px;color:var(--muted);margin-top:8px}
+ol{padding-left:20px;color:var(--muted)} ol b{color:var(--ink)}
+footer{border-top:1px solid var(--line);margin-top:72px;padding:24px 0 40px;color:var(--muted);font-size:14px}
+.thanks{display:none;color:var(--ok);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="logo">Tollgate</span><nav><a href="#how">How it works</a><a href="#setup">Setup</a><a href="#join">Join</a></nav></header>
+
+  <section class="hero">
+    <h1>Know when your AI got worse, before your customers do.</h1>
+    <p class="lede">Tollgate sits between your app and OpenAI or Anthropic. It scores a sample of real answers, tells you with statistical confidence when quality drops, and enforces hard spending caps per customer, so a retry loop or an abusive visitor can't run up your bill overnight.</p>
+    <form id="join" action="https://example.com/waitlist" method="post">
+      <input type="email" name="email" required placeholder="you@yourapp.com" aria-label="Email">
+      <button type="submit">Join the waitlist</button>
+    </form>
+    <p class="fine">Free while in beta. Open-source core. <span class="thanks" id="thanks">You're on the list.</span></p>
+  </section>
+
+  <div class="grid">
+    <div class="card"><h3>Quality drift alerts</h3><p>Scores 10% of real responses against your rubric (e.g. "answers only from our docs") and runs sequential change detection. You get an alert like "pass rate fell from 91% to 78%, 97% confidence", not a vibe.</p></div>
+    <div class="card"><h3>Caps that actually hold</h3><p>Budgets per project, per customer and per end user. Worst-case cost is reserved atomically before each call, so 500 simultaneous requests can't blow past a $5/day limit.</p></div>
+    <div class="card"><h3>Five-minute setup</h3><p>Change one base URL. Add two headers to say which customer and which user a request belongs to. Streaming works as before.</p></div>
+  </div>
+
+  <h2 id="how">Did the model change, or did your prompt?</h2>
+  <p class="lede">Providers update models and defaults quietly. Your app's answers drift and you find out from a customer. Tollgate tracks each quality metric over time and marks the point where it changed.</p>
+  <div class="chart" role="img" aria-label="Example chart: answer pass rate steady around 90% then dropping to about 78%, with the change point marked">
+    <svg viewBox="0 0 600 180" xmlns="http://www.w3.org/2000/svg">
+      <line x1="30" y1="150" x2="590" y2="150" stroke="currentColor" opacity=".2"/>
+      <polyline fill="none" stroke="var(--accent)" stroke-width="2.5" points="30,40 60,46 90,38 120,44 150,41 180,47 210,39 240,43 270,45 300,42 330,78 360,84 390,80 420,88 450,82 480,86 510,83 540,87 570,84"/>
+      <line x1="318" y1="20" x2="318" y2="150" stroke="var(--bad)" stroke-dasharray="4 4"/>
+      <text x="326" y="30" font-size="13" fill="var(--bad)">change detected</text>
+      <text x="34" y="30" font-size="13" fill="currentColor" opacity=".6">pass rate 91%</text>
+      <text x="470" y="112" font-size="13" fill="currentColor" opacity=".6">78%</text>
+    </svg>
+    <p class="legend">Illustrative example of a drift alert.</p>
+  </div>
+
+  <h2 id="setup">Setup is one line</h2>
+<pre><code>const openai = new OpenAI({
+<span class="del">-  apiKey: process.env.OPENAI_API_KEY,</span>
+<span class="add">+  apiKey: process.env.TOLLGATE_KEY,</span>
+<span class="add">+  baseURL: "https://api.tollgate.dev/v1",</span>
+<span class="add">+  defaultHeaders: { "x-tg-tenant": customer.id, "x-tg-user": visitorId },</span>
+});</code></pre>
+
+  <h2>Built for small AI products</h2>
+  <ol>
+    <li><b>You serve many customers from one API key</b>, like a chatbot widget, an AI feature inside a SaaS, or an agent.</li>
+    <li><b>A surprise bill would hurt.</b> Per-customer caps turn "unlimited liability" into a known number.</li>
+    <li><b>You can't read every conversation.</b> Sampling plus a judge model reads them for you and only pings you when something changed.</li>
+  </ol>
+
+  <footer>Tollgate is in early development. Questions: reply to the waitlist email.</footer>
+</div>
+<script>
+// Until a waitlist backend exists, keep visitors on the page instead of posting to the placeholder URL.
+const f=document.getElementById('join');
+if(f.action.includes('example.com')){f.addEventListener('submit',e=>{e.preventDefault();document.getElementById('thanks').style.display='inline';f.reset();});}
+</script>
+</body>
+</html>

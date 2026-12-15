@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#1d2430"/>
+  <!-- a toll gate: two posts and a barrier arm -->
+  <rect x="236" y="300" width="72" height="460" rx="20" fill="#e8ecf2"/>
+  <rect x="716" y="300" width="72" height="460" rx="20" fill="#e8ecf2"/>
+  <rect x="272" y="430" width="480" height="64" rx="32" fill="#f0b04f"/>
+  <rect x="360" y="430" width="64" height="64" fill="#1d2430"/>
+  <rect x="488" y="430" width="64" height="64" fill="#1d2430"/>
+  <rect x="616" y="430" width="64" height="64" fill="#1d2430"/>
+  <circle cx="272" cy="270" r="44" fill="#5cc68f"/>
+</svg>

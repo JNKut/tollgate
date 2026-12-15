@@ -1,0 +1,30 @@
+{
+  "name": "tollgate",
+  "version": "0.5.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "sim": "tsx packages/sim/src/cli.ts",
+    "canary": "tsx packages/canary/src/cli.ts run",
+    "analyze": "tsx packages/canary/src/cli.ts analyze",
+    "share": "tsx packages/canary/src/cli.ts share",
+    "sessions": "tsx packages/sessions/src/cli.ts",
+    "popup": "tsx packages/sessions/popup.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "mac-app": "node scripts/mac-app/build.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

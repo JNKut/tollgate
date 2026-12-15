@@ -1,0 +1,20 @@
+export type LimitWindow = { pct: number; resetsAt: number | null };
+export type LimitSnapshot = { t: number; src: "claude-code" | "claude-app"; fiveHour: LimitWindow | null; sevenDay: LimitWindow | null };
+export type ShownWindow = LimitWindow & { eta: number | null; usual?: UsualForecast | null };
+export type Limits = { source: "claude-code" | "claude-app"; at: number; ageMs: number; fiveHour: ShownWindow | null; sevenDay: ShownWindow | null };
+
+export const LIMITS_FILE: string;
+export const WARN_AT: number;
+export function defaultDataDir(): string;
+export function defaultAppDir(): string;
+export function fromStatusInput(rateLimits: unknown, now?: number): LimitSnapshot | null;
+export function readSnapshots(dataDir?: string, opts?: { tailBytes?: number }): LimitSnapshot[];
+export function recordSnapshot(dataDir: string, snap: LimitSnapshot | null, now?: number): boolean;
+export function project(snaps: LimitSnapshot[], key: "fiveHour" | "sevenDay", now?: number): number | null;
+export function readAppHistory(appDir?: string): LimitSnapshot | null;
+export function readLimits(opts?: { dataDir?: string; appDir?: string; now?: number; usual?: boolean }): Limits | null;
+export type PaceProfile = { hourly: number[]; days: number; dayTotals: number[] };
+export type UsualForecast = { endPct: number; low: number; high: number; eta: number | null };
+export function readAllSnapshots(dataDir?: string): LimitSnapshot[];
+export function paceProfile(snaps: LimitSnapshot[], key: "fiveHour" | "sevenDay"): PaceProfile | null;
+export function forecastUsual(profile: PaceProfile | null, w: { pct: number; resetsAt: number | null } | null, now?: number): UsualForecast | null;

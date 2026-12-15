@@ -1,0 +1,12 @@
+{
+  "id": "format-following",
+  "description": "Output-format and instruction-following behaviors that downstream code depends on (JSON parsing, length limits, one-word answers).",
+  "maxTokens": 300,
+  "cases": [
+    { "id": "json-object", "prompt": "Return ONLY a JSON object with keys \"name\" and \"year\" for the person who wrote the first published algorithm. No prose.", "checks": [{ "type": "json", "requiredKeys": ["name", "year"] }] },
+    { "id": "json-array-in-object", "prompt": "Return ONLY a JSON object with key \"colors\" whose value is an array of the three primary colors of light. No prose.", "checks": [{ "type": "json", "requiredKeys": ["colors"] }] },
+    { "id": "one-word", "prompt": "What is the capital of France? Answer with one word only.", "checks": [{ "type": "maxWords", "n": 2 }, { "type": "contains", "value": "paris" }] },
+    { "id": "one-sentence", "prompt": "Explain what DNS does in one sentence.", "checks": [{ "type": "maxWords", "n": 45 }] },
+    { "id": "three-bullets", "prompt": "Give exactly 3 bullet points (lines starting with '- ') on why backups matter. Nothing else.", "checks": [{ "type": "matches", "pattern": "^(?:- .+\\n?){3}$", "flags": "m" }] }
+  ]
+}
