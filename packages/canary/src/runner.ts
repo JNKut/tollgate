@@ -87,8 +87,8 @@ export async function runSuite(o: RunOptions): Promise<RunRecord> {
 }
 
 export function appendRun(path: string, run: RunRecord): void {
-  mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, JSON.stringify(run) + "\n");
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  appendFileSync(path, JSON.stringify(run) + "\n", { mode: 0o600 });
 }
 
 export function readRuns(path: string): RunRecord[] {

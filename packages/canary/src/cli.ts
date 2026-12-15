@@ -12,8 +12,8 @@
  *          --price-in X --price-out Y (USD/1M tokens, for models not in pricing.ts)
  *          --data data/runs.jsonl
  *
- * API keys are read from the environment, or from a `.env` file in the project
- * folder (ANTHROPIC_API_KEY=..., OPENAI_API_KEY=...). `.env` is gitignored and
+ * API keys are read from the environment, or from a `.env` file in the repo
+ * folder (or $TOLLGATE_HOME) (ANTHROPIC_API_KEY=..., OPENAI_API_KEY=...). `.env` is gitignored and
  * nothing in Tollgate writes the key anywhere.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -36,17 +36,21 @@ const flag = (name: string, fallback?: string) => {
 };
 const dataPath = flag("data", "data/runs.jsonl")!;
 
-/** Minimal .env loader: KEY=VALUE lines, # comments, optional quotes. Never overrides the real environment. */
-function loadDotEnv(path = ".env") {
+/** The only variables a .env file may set: a .env must not be able to redirect the API (ANTHROPIC_BASE_URL) or inject NODE_OPTIONS. */
+const ENV_ALLOWED = new Set(["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]);
+
+/** Minimal .env loader: KEY=VALUE lines, # comments, optional quotes. Only ENV_ALLOWED names; never overrides the real environment. */
+function loadDotEnv(path: string) {
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (!m || line.trim().startsWith("#")) continue;
+    if (!m || line.trim().startsWith("#") || !ENV_ALLOWED.has(m[1]!)) continue;
     const value = m[2]!.replace(/^(['"])(.*)\1$/, "$2");
     if (process.env[m[1]!] === undefined) process.env[m[1]!] = value;
   }
 }
-loadDotEnv();
+// the repo's .env (or $TOLLGATE_HOME/.env), never the current directory's; the single-file build loads ~/.tollgate/.env itself
+if (typeof __TOLLGATE_SUITES__ === "undefined") loadDotEnv(join(process.env.TOLLGATE_HOME ?? join(here, "..", "..", ".."), ".env"));
 
 function readSuiteDir(dir: string): Suite[] {
   return readdirSync(dir).filter((f) => f.endsWith(".json")).map((f) => {

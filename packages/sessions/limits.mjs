@@ -76,9 +76,9 @@ export function recordSnapshot(dataDir, snap, now = Date.now()) {
     const last = readSnapshots(dataDir, { tailBytes: 2048 }).at(-1);
     if (last && now - last.t < MIN && now >= last.t) return false;
   } else {
-    mkdirSync(dataDir, { recursive: true });
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   }
-  appendFileSync(path, JSON.stringify(snap) + "\n");
+  appendFileSync(path, JSON.stringify(snap) + "\n", { mode: 0o600 });
   if (statSync(path).size > TRIM_BYTES) {
     const keep = readFileSync(path, "utf8").split("\n").filter(Boolean).map(parse).filter((s) => s && s.t >= now - KEEP_MS);
     writeFileSync(path, keep.map((s) => JSON.stringify(s)).join("\n") + "\n");

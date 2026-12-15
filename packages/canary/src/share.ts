@@ -8,8 +8,9 @@
  *
  * What it NEVER contains: prompts, system prompts, answers or answer samples,
  * fingerprint values, costs, file paths, your custom suites' names (they're
- * replaced by a short hash), or API keys. Tollgate never stores your API key
- * anyway; it is read from your environment at run time.
+ * replaced by a short hash), or API keys. Tollgate never puts your API key
+ * in this file or in the share report. It lives only in your environment or
+ * in your own .env (mode 0600), and is read at run time.
  *
  * The receiving dashboard re-validates every field against the same schema and
  * drops anything that doesn't match.
@@ -69,8 +70,8 @@ export function installId(dataDir: string): string {
     if (/^[0-9a-f-]{36}$/.test(id)) return id;
   }
   const id = randomUUID();
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(file, id + "\n");
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  writeFileSync(file, id + "\n", { mode: 0o600 });
   return id;
 }
 
@@ -131,5 +132,5 @@ export function buildShareReport(allRuns: RunRecord[], id: string, now = new Dat
 
 export function writeShareReport(path: string, report: ShareReport): void {
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify(report, null, 1) + "\n");
+  writeFileSync(path, JSON.stringify(report, null, 1) + "\n", { mode: 0o600 });
 }

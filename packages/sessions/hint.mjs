@@ -42,8 +42,8 @@ export function saveCurrent(dataDir, sessionId, model, now = Date.now()) {
   if (cur[sessionId]?.model === model) return false;
   cur[sessionId] = { model, at: now };
   const keep = Object.entries(cur).sort((a, b) => b[1].at - a[1].at).slice(0, 30);
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(join(dataDir, CURRENT_FILE), JSON.stringify(Object.fromEntries(keep)));
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(dataDir, CURRENT_FILE), JSON.stringify(Object.fromEntries(keep)), { mode: 0o600 });
   return true;
 }
 
@@ -94,11 +94,11 @@ export function hintOutput(input, { dataDir = defaultDataDir(), now = Date.now()
     let pending = null;
     try { pending = JSON.parse(readFileSync(pendingPath, "utf8")); } catch { /* none */ }
     if (pending?.key === key && now - pending.t < RESEND_MS) {
-      writeFileSync(pendingPath, "{}");
+      writeFileSync(pendingPath, "{}", { mode: 0o600 });
       return null; // sent again: keep the model
     }
-    mkdirSync(dataDir, { recursive: true });
-    writeFileSync(pendingPath, JSON.stringify({ key, t: now }));
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    writeFileSync(pendingPath, JSON.stringify({ key, t: now }), { mode: 0o600 });
     logHint(dataDir, { t: now, session: input.session_id ?? null, to: d.to, p: Math.round(d.p * 100) / 100, key: d.features.key, mode });
     return {
       decision: "block",
@@ -139,8 +139,8 @@ export function guardOutput(input, { dataDir = defaultDataDir(), now = Date.now(
 export function spawnLearn(dataDir, args) {
   const lock = join(dataDir, "modelfit.learning");
   try { if (Date.now() - statSync(lock).mtimeMs < 10 * 60_000) return; } catch { /* no lock */ }
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(lock, String(Date.now()));
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  writeFileSync(lock, String(Date.now()), { mode: 0o600 });
   spawn(process.execPath, args, { detached: true, stdio: "ignore" }).unref();
 }
 

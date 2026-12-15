@@ -23,3 +23,4 @@ export function hintInstalled(o?: { path?: string }): boolean;
 export function installGuard(o: { command: string; path?: string }): boolean;
 export function removeGuard(o?: { path?: string }): boolean;
 export function guardInstalled(o?: { path?: string }): boolean;
+export function writeSettings(path: string, settings: Record<string, any>): void;

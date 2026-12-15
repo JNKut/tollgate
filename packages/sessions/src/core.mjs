@@ -49,7 +49,8 @@ export function normalizeModel(id) {
 
 /** Price for a model at a given context size, or null if we don't know the model. */
 export function priceFor(model, context = 0) {
-  const p = PRICES[normalizeModel(model)];
+  const key = normalizeModel(model);
+  const p = Object.hasOwn(PRICES, key) ? PRICES[key] : null; // a model named "constructor" is not a price
   if (!p) return null;
   const base = p.long && context > p.long.above ? p.long : p;
   return { input: base.input, output: base.output, cacheRead: base.cacheRead, write5m: base.input * 1.25, write1h: base.input * 2 };

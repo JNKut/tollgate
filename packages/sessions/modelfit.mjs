@@ -14,6 +14,7 @@
  * model write the whole context into its cache, which at 300k tokens costs more than many small
  * turns save. So a hint is only given when switching pays for itself over the next few turns.
  */
+import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -190,16 +191,17 @@ export function readHints(dataDir) {
 }
 
 export function logHint(dataDir, entry) {
-  mkdirSync(dataDir, { recursive: true });
-  appendFileSync(join(dataDir, HINTS_FILE), JSON.stringify(entry) + "\n");
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  appendFileSync(join(dataDir, HINTS_FILE), JSON.stringify(entry) + "\n", { mode: 0o600 });
 }
 
 /** Build and save the index. Returns it. */
 export function learn({ dataDir, roots, now = Date.now() } = {}) {
   const index = buildIndex({ roots, hints: readHints(dataDir).filter((h) => h.t >= now - LEARN_DAYS * DAY), now });
-  mkdirSync(dataDir, { recursive: true });
-  const tmp = join(dataDir, `${INDEX_FILE}.tmp`);
-  writeFileSync(tmp, JSON.stringify(index));
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  // a unique name, created exclusively, so a pre-planted file or symlink can't be written through
+  const tmp = join(dataDir, `${INDEX_FILE}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
+  writeFileSync(tmp, JSON.stringify(index), { flag: "wx", mode: 0o600 });
   renameSync(tmp, join(dataDir, INDEX_FILE));
   return index;
 }
@@ -208,8 +210,8 @@ export function readConfig(dataDir) {
   try { return JSON.parse(readFileSync(join(dataDir, CONFIG_FILE), "utf8")) ?? {}; } catch { return {}; }
 }
 export function writeConfig(dataDir, patch) {
-  mkdirSync(dataDir, { recursive: true });
-  writeFileSync(join(dataDir, CONFIG_FILE), JSON.stringify({ ...readConfig(dataDir), ...patch }, null, 2) + "\n");
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  writeFileSync(join(dataDir, CONFIG_FILE), JSON.stringify({ ...readConfig(dataDir), ...patch }, null, 2) + "\n", { mode: 0o600 });
 }
 /** "off" | "tip" | "ask" */
 export const hintMode = (dataDir) => (["tip", "ask"].includes(readConfig(dataDir).hint) ? readConfig(dataDir).hint : "off");
@@ -358,8 +360,8 @@ export function switchAdvice({ from, to, context = 0, warm = false, ttl = 300_00
 }
 
 export function logSwitch(dataDir, entry) {
-  mkdirSync(dataDir, { recursive: true });
-  appendFileSync(join(dataDir, SWITCHES_FILE), JSON.stringify(entry) + "\n");
+  mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  appendFileSync(join(dataDir, SWITCHES_FILE), JSON.stringify(entry) + "\n", { mode: 0o600 });
 }
 
 /** Switch guard answers in the last 7 days: how many it asked about, and their total extra cost. */

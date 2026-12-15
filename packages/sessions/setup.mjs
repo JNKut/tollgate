@@ -10,7 +10,8 @@
  * so installing the shareable build never replaces a developer's setup.
  */
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -218,10 +219,26 @@ function without(kind, s) {
   return out;
 }
 
-function writeSettings(path, s) {
+/**
+ * Save Claude Code's settings: the first version Tollgate ever touched is kept once as
+ * `<path>.tollgate-backup` (0600, never overwritten), and the new file replaces the old one
+ * atomically (temp file in the same folder, then rename) with the old file's permissions.
+ */
+export function writeSettings(path, s) {
   mkdirSync(dirname(path), { recursive: true });
-  if (existsSync(path)) writeFileSync(`${path}.tollgate-backup`, readFileSync(path));
-  writeFileSync(path, JSON.stringify(s, null, 2) + "\n");
+  let mode = 0o600;
+  if (existsSync(path)) {
+    mode = statSync(path).mode & 0o777;
+    try { writeFileSync(`${path}.tollgate-backup`, readFileSync(path), { flag: "wx", mode: 0o600 }); } catch (e) { if (e?.code !== "EEXIST") throw e; }
+  }
+  const tmp = `${path}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(tmp, JSON.stringify(s, null, 2) + "\n", { flag: "wx", mode });
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 function installHook(kind, command, path) {
