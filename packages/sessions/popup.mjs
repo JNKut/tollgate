@@ -37,9 +37,11 @@ import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { exactCache, readPromptCache } from "./cacheinfo.mjs";
 import { diagnostics, feedbackUrl } from "./feedback.mjs";
 import { defaultDataDir, readLimits } from "./limits.mjs";
 import { fitSummary, guardOn, hintMode, learnIfStale, readIndex, switchSummary, writeConfig } from "./modelfit.mjs";
+import { detectRunaway, toolEventsFile, windowRates } from "./runaway.mjs";
 import * as setupLib from "./setup.mjs";
 import { advice, appName, callCost, compactionWhatIf, findMisses, liveStatus, normalizeModel, parseTranscript } from "./src/core.mjs";
 
@@ -162,7 +164,7 @@ function subagentCost(file) {
 const clip = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
 /** Everything the page shows, for one session (the most recent unless `session` names another). */
-export function buildState(roots, { session = null, now = Date.now(), ctxWarn = CTX_WARN, runsPath = null, baseline = 20 } = {}) {
+export function buildState(roots, { session = null, now = Date.now(), ctxWarn = CTX_WARN, runsPath = null, baseline = 20, dataDir = null } = {}) {
   const list = [];
   for (const { file, st, meta } of recentTranscripts(roots, now)) {
     const parsed = parsedFile(file, st);
@@ -200,9 +202,21 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
     return { text: clip(pr.text, 140), ts: pr.ts, usd: cs.reduce((a, c) => a + callCost(c).total, 0), turns: cs.length };
   }).filter((x) => x.turns);
 
+  // exact cache facts from Claude Code's statusline (see cacheinfo.mjs); null falls back to the log-based values
+  const lastMain = p.calls.filter((c) => !c.sidechain).at(-1);
+  let exact = null;
+  try { exact = dataDir && lastMain ? exactCache(readPromptCache(dataDir, pick.id), { model: lastMain.model, lastCallAt: lastMain.ts }) : null; } catch { /* unreadable record: estimate */ }
+  if (exact && !live.empty) {
+    if (exact.expiresAt && !live.compacted) live.cacheExpiresAt = exact.expiresAt;
+    if (exact.coldUsd !== null) live.nextColdUsd = exact.coldUsd;
+  }
+  const runaway = runawayState(pick, list, now);
+
   return {
     now, ctxWarn, sessions,
     selected: pick.id,
+    cacheExact: exact,
+    runaway,
     session: { label: pick.label, project: pick.project, app: pick.app, cwd: pick.app === "Cowork" ? null : p.cwd, turns: p.calls.filter((c) => !c.sidechain).length, prompts: p.prompts.length, compactions: p.compactions.length },
     live: live.empty ? live : { ...live, lastMiss: live.lastMiss && { cause: live.lastMiss.cause, excessUsd: live.lastMiss.excessUsd } },
     advice: advice(live, ctxWarn),
@@ -218,6 +232,16 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
     topPrompts: [...prompts].sort((a, b) => b.usd - a.usd).slice(0, 5),
     health: health(live.empty ? null : live.model),
   };
+}
+
+/** Runaway check for the session on screen; its "usual" burn rate comes from the other recent sessions' own history. */
+function runawayState(pick, list, now) {
+  try {
+    const costs = (s) => s.parsed.calls.map((c) => ({ ts: c.ts, usd: callCost(c).total })).sort((a, b) => a.ts - b.ts);
+    const mine = costs(pick);
+    const history = list.flatMap((s) => windowRates(s === pick ? mine : costs(s), now - 10 * 60_000));
+    return detectRunaway({ events: toolEventsFile(pick.file, statSync(pick.file)), calls: mine, history, now });
+  } catch { return { active: false }; }
 }
 
 const runsCache = { path: "", mtimeMs: -1, size: -1, runs: [] };
@@ -497,7 +521,7 @@ function serve(port, opts) {
     if (url.pathname === "/api/state") {
       if (!safeEqual(token, tokenValue)) { res.writeHead(403).end(); return; }
       try {
-        const st = buildState(allRoots(), { session: url.searchParams.get("session") || null, runsPath, baseline });
+        const st = buildState(allRoots(), { session: url.searchParams.get("session") || null, runsPath, baseline, dataDir });
         if (setup) st.setup = setup.status();
         try { st.limits = readLimits({ dataDir, usual: true }); } catch { st.limits = null; }
         try { st.fit = { ...fitSummary(readIndex(dataDir), hintMode(dataDir)), installed: setupLib.hintInstalled(), canToggle: !!setup, guard: { on: guardOn(dataDir), installed: setupLib.guardInstalled(), ...switchSummary(dataDir) } }; } catch { st.fit = null; }
