@@ -37,6 +37,7 @@ import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { attributeAll, windowsFrom } from "./attribution.mjs";
 import { exactCache, readPromptCache } from "./cacheinfo.mjs";
 import { diagnostics, feedbackUrl } from "./feedback.mjs";
 import { defaultDataDir, readLimits } from "./limits.mjs";
@@ -163,16 +164,67 @@ function subagentCost(file) {
 
 const clip = (t, n) => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
 
+/** How the picker names a session: its app, label and project. */
+function sessionInfo(file, parsed, meta) {
+  const app = appName(parsed.entrypoint) ?? (meta ? "Cowork" : null);
+  const label = (meta && coworkTitle(meta)) ?? parsed.title ?? (parsed.prompts[0] ? clip(parsed.prompts[0].text, 60) : "untitled session");
+  // a Cowork session's working folder is an internal outputs dir, so name the app instead
+  const project = app === "Cowork" ? "Cowork" : parsed.cwd ? basename(parsed.cwd) : basename(join(file, ".."));
+  return { app, label, project };
+}
+
+// Attribution reads every transcript touched inside the 7-day window, far more than the picker's 15, so it keeps
+// only each file's turn costs (not the whole parse) and reuses the parse cache above when it has the file.
+const usageCache = new Map();
+function usageOf(file, st, meta) {
+  const hit = usageCache.get(file);
+  if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return hit;
+  const parsed = cache.get(file)?.mtimeMs === st.mtimeMs && cache.get(file)?.size === st.size ? cache.get(file).parsed : parseTranscript(readFileSync(file, "utf8"));
+  const unpriced = new Set();
+  const calls = parsed.calls.map((c) => { const k = callCost(c); if (!k.priced) unpriced.add(c.model); return { ts: c.ts, usd: k.total }; });
+  const out = { mtimeMs: st.mtimeMs, size: st.size, calls, unpriced, ...sessionInfo(file, parsed, meta) };
+  usageCache.set(file, out);
+  return out;
+}
+
+/**
+ * Who used the plan limit: per-session and per-project shares of the 5-hour and weekly windows (see attribution.mjs).
+ * Reads only transcripts modified inside the window; subagent transcripts count toward their parent session.
+ */
+export function attributionState(roots, limits = null, now = Date.now()) {
+  const wins = windowsFrom(limits, now);
+  const since = Math.min(wins.fiveHour.start, wins.sevenDay.start);
+  const entries = [];
+  const unpriced = new Set();
+  const add = (u, session, sub) => {
+    if (!u.calls.length) return;
+    for (const m of u.unpriced) unpriced.add(m);
+    entries.push({ session, label: u.label, project: u.project, app: u.app, sub, calls: u.calls });
+  };
+  for (const { file, st, meta } of recentTranscripts(roots, now)) { // newest first
+    if (st.mtimeMs < since) break;
+    const id = basename(file, ".jsonl");
+    add(usageOf(file, st, meta), id, false);
+    const dir = join(file.slice(0, -".jsonl".length), "subagents");
+    let names;
+    try { names = readdirSync(dir); } catch { continue; }
+    for (const name of names) {
+      if (!name.endsWith(".jsonl")) continue;
+      let sst;
+      try { sst = statSync(join(dir, name)); } catch { continue; }
+      if (sst.mtimeMs >= since) add(usageOf(join(dir, name), sst, meta), id, true);
+    }
+  }
+  return { ...attributeAll(entries, limits, now), unpriced: [...unpriced] };
+}
+
 /** Everything the page shows, for one session (the most recent unless `session` names another). */
-export function buildState(roots, { session = null, now = Date.now(), ctxWarn = CTX_WARN, runsPath = null, baseline = 20, dataDir = null } = {}) {
+export function buildState(roots, { session = null, now = Date.now(), ctxWarn = CTX_WARN, runsPath = null, baseline = 20, dataDir = null, limits = null } = {}) {
   const list = [];
   for (const { file, st, meta } of recentTranscripts(roots, now)) {
     const parsed = parsedFile(file, st);
     if (!parsed.calls.length) continue;
-    const app = appName(parsed.entrypoint) ?? (meta ? "Cowork" : null);
-    const label = (meta && coworkTitle(meta)) ?? parsed.title ?? (parsed.prompts[0] ? clip(parsed.prompts[0].text, 60) : "untitled session");
-    // a Cowork session's working folder is an internal outputs dir, so name the app instead
-    const project = app === "Cowork" ? "Cowork" : parsed.cwd ? basename(parsed.cwd) : basename(join(file, ".."));
+    const { app, label, project } = sessionInfo(file, parsed, meta);
     list.push({ id: basename(file, ".jsonl"), file, parsed, label, project, app, lastActive: parsed.calls[parsed.calls.length - 1].ts });
     if (list.length >= MAX_SESSIONS) break;
   }
@@ -231,6 +283,7 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
     whatIf: [100_000, 200_000, 300_000].map((t) => compactionWhatIf(p.calls, t)),
     topPrompts: [...prompts].sort((a, b) => b.usd - a.usd).slice(0, 5),
     health: health(live.empty ? null : live.model),
+    attribution: (() => { try { return attributionState(roots, limits, now); } catch { return null; } })(),
   };
 }
 
@@ -521,9 +574,11 @@ function serve(port, opts) {
     if (url.pathname === "/api/state") {
       if (!safeEqual(token, tokenValue)) { res.writeHead(403).end(); return; }
       try {
-        const st = buildState(allRoots(), { session: url.searchParams.get("session") || null, runsPath, baseline, dataDir });
+        let limits = null;
+        try { limits = readLimits({ dataDir, usual: true }); } catch { /* shown as no limits */ }
+        const st = buildState(allRoots(), { session: url.searchParams.get("session") || null, runsPath, baseline, dataDir, limits });
         if (setup) st.setup = setup.status();
-        try { st.limits = readLimits({ dataDir, usual: true }); } catch { st.limits = null; }
+        st.limits = limits;
         try { st.fit = { ...fitSummary(readIndex(dataDir), hintMode(dataDir)), installed: setupLib.hintInstalled(), canToggle: !!setup, guard: { on: guardOn(dataDir), installed: setupLib.guardInstalled(), ...switchSummary(dataDir) } }; } catch { st.fit = null; }
         return send(200, "application/json", JSON.stringify(st));
       } catch (e) {
