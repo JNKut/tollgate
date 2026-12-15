@@ -31,7 +31,8 @@
  * TOLLGATE_RUNS (canary data file).
  */
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, openSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { randomBytes, timingSafeEqual } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { basename, join, relative, resolve } from "node:path";
@@ -336,7 +337,7 @@ function setupHandlers(setup) {
     return { ...cache.value, run };
   };
   const runCheck = (model) => {
-    const log = openSync(join(setup.dataDir, "canary.log"), "a");
+    const log = openSync(join(setup.dataDir, "canary.log"), "a", 0o600);
     const child = spawn(setup.node, [setup.script, "canary", "--model", model], { stdio: ["ignore", log, log], env: process.env });
     run = { model, startedAt: Date.now(), exitCode: null };
     const mine = run;
@@ -393,13 +394,53 @@ function setupHandlers(setup) {
   };
 }
 
-function readJson(req, limit = 4096) {
-  return new Promise((ok, fail) => {
-    let body = "";
-    req.on("data", (c) => { body += c; if (body.length > limit) { fail(new Error("too large")); req.destroy(); } });
-    req.on("end", () => { try { ok(JSON.parse(body || "{}")); } catch (e) { fail(e); } });
-    req.on("error", fail);
+export const MAX_BODY = 4096;
+/** Read a JSON request body: counts bytes, rejects oversize (status 413) and anything but a plain object (400). Messages are fixed. */
+export function readJson(req, limit = MAX_BODY) {
+  const fail = (status, error) => Object.assign(new Error(error), { status });
+  return new Promise((ok, no) => {
+    const chunks = [];
+    let size = 0, done = false;
+    const stop = (e) => { if (!done) { done = true; no(e); } };
+    req.on("data", (c) => {
+      if (done) return;
+      size += c.length;
+      if (size > limit) { chunks.length = 0; stop(fail(413, "Request too large.")); req.resume(); return; }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      if (done) return;
+      let v;
+      try { v = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"); } catch { return stop(fail(400, "Invalid JSON.")); }
+      if (!v || typeof v !== "object" || Array.isArray(v)) return stop(fail(400, "Expected a JSON object."));
+      done = true; ok(v);
+    });
+    req.on("error", () => stop(fail(400, "Bad request.")));
   });
+}
+
+/** Constant-time string comparison. */
+export function safeEqual(a, b) {
+  const x = Buffer.from(String(a ?? "")), y = Buffer.from(String(b ?? ""));
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+export const tokenFile = (port) => `popup-${port}.token`;
+export const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/**
+ * The request gate, separated from the server so it can be tested. Returns null if allowed, else a status code.
+ * Every request needs a Host naming this machine and this port; /api/state and every POST also need the
+ * per-run token; a POST also needs an Origin equal to the server's own origin.
+ */
+export function gate({ method, host, origin, token, contentType, custom }, { port, tokenValue }) {
+  const allowed = [`127.0.0.1:${port}`, `localhost:${port}`];
+  if (!allowed.includes(host ?? "")) return 403;
+  if (method !== "POST") return null;
+  if (!safeEqual(token, tokenValue)) return 403;
+  if (custom !== "1" || !String(contentType).startsWith("application/json")) return 403;
+  if (!origin || origin !== `http://${host}`) return 403;
+  return null;
 }
 
 function serve(port, opts) {
@@ -408,16 +449,30 @@ function serve(port, opts) {
   const dataDir = opts.setup?.dataDir ?? defaultDataDir();
   // the single-file build (npm run bundle) embeds the page; from the repo it's read next to this file
   const page = typeof __TOLLGATE_PAGE__ === "string" ? __TOLLGATE_PAGE__ : readFileSync(new URL("./popup.html", import.meta.url), "utf8");
-  const allowed = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+  // a fresh random token per run, injected into the page at serve time; the page sends it back on every API call
+  const tokenValue = randomBytes(32).toString("hex");
+  if (opts.setup) try { // a copy for our own CLI (share-entry's quit), readable only by this user; only the installed build writes it
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    chmodSync(dataDir, 0o700); // an older install made it 0755; this covers every file inside
+    const tf = join(dataDir, tokenFile(port));
+    writeFileSync(tf, tokenValue, { mode: 0o600 });
+    chmodSync(tf, 0o600);
+  } catch { /* no token file: the CLI falls back to a plain "already running" check */ }
   const server = createServer((req, res) => {
+    const h = req.headers;
+    const token = h["x-tollgate-token"];
     // only answer requests addressed to this machine (blocks DNS-rebinding reads of your prompts)
-    if (!allowed.has(req.headers.host ?? "")) { res.writeHead(403).end(); return; }
-    const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-    const send = (code, type, body) => {
-      res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    const bad = gate({ method: req.method, host: h.host, origin: h.origin, token, contentType: h["content-type"], custom: h["x-tollgate"] }, { port, tokenValue });
+    if (bad) { res.writeHead(bad).end(); return; }
+    const url = new URL(req.url ?? "/", `http://${h.host}`);
+    const send = (code, type, body, extra = {}) => {
+      res.writeHead(code, { "content-type": type, "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra });
       res.end(body);
     };
-    if (url.pathname === "/") return send(200, "text/html; charset=utf-8", page);
+    if (url.pathname === "/") {
+      return send(200, "text/html; charset=utf-8", page.replaceAll("__TOLLGATE_TOKEN__", tokenValue),
+        { "content-security-policy": CSP, "x-frame-options": "DENY", "referrer-policy": "no-referrer" });
+    }
     if (url.pathname === "/api/ping") return send(200, "text/plain", "tollgate-popup");
     if (url.pathname === "/api/version") return send(200, "text/plain", VERSION);
     if (url.pathname === "/feedback" && req.method === "GET") {
@@ -427,14 +482,9 @@ function serve(port, opts) {
       return;
     }
     if (req.method === "POST") {
-      // only this page may change things: a plain cross-site form can't send JSON with this header,
-      // and a script on another site would need a CORS preflight that this server never answers
-      const origin = req.headers.origin;
-      const fromPage = req.headers["x-tollgate"] === "1" && String(req.headers["content-type"]).startsWith("application/json")
-        && (!origin || allowed.has(origin.replace(/^http:\/\//, "")));
-      if (!fromPage) { res.writeHead(403).end(); return; }
+      // gate() already checked token, Origin, header and content type
       const reply = (p) => Promise.resolve(p).then((r) => send(200, "application/json", JSON.stringify(r)))
-        .catch((e) => send(400, "application/json", JSON.stringify({ ok: false, error: e instanceof Error ? e.message : String(e) })));
+        .catch((e) => send(e?.status ?? 400, "application/json", JSON.stringify({ ok: false, error: e instanceof Error ? e.message : "Something went wrong." })));
       if (url.pathname === "/api/quit") { send(200, "application/json", "{}"); setTimeout(() => process.exit(0), 50); return; }
       if (!setup) return send(404, "text/plain", "not found");
       if (url.pathname === "/api/setup") return reply(readJson(req).then((b) => setup.apply(b)));
@@ -445,6 +495,7 @@ function serve(port, opts) {
       return send(404, "text/plain", "not found");
     }
     if (url.pathname === "/api/state") {
+      if (!safeEqual(token, tokenValue)) { res.writeHead(403).end(); return; }
       try {
         const st = buildState(allRoots(), { session: url.searchParams.get("session") || null, runsPath, baseline });
         if (setup) st.setup = setup.status();
@@ -452,7 +503,7 @@ function serve(port, opts) {
         try { st.fit = { ...fitSummary(readIndex(dataDir), hintMode(dataDir)), installed: setupLib.hintInstalled(), canToggle: !!setup, guard: { on: guardOn(dataDir), installed: setupLib.guardInstalled(), ...switchSummary(dataDir) } }; } catch { st.fit = null; }
         return send(200, "application/json", JSON.stringify(st));
       } catch (e) {
-        return send(500, "application/json", JSON.stringify({ error: e instanceof Error ? e.message : String(e) }));
+        return send(500, "application/json", JSON.stringify({ error: "Couldn't read your sessions." }));
       }
     }
     send(404, "text/plain", "not found");

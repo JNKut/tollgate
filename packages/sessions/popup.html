@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<meta name="tollgate-token" content="__TOLLGATE_TOKEN__">
 <title>Tollgate</title>
 <style>
   /* Tollgate side panel (Operate mode). Warm paper neutrals, one teal accent, colour reserved for status.
@@ -209,6 +210,8 @@
 
 <script>
 const $ = (id) => document.getElementById(id);
+// per-run token the server put in this page; every API call sends it back
+const TOKEN = document.querySelector('meta[name="tollgate-token"]')?.content ?? "";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const usd = (x) => x == null ? "?" : x >= 10 ? `$${x.toFixed(1)}` : x >= 0.1 ? `$${x.toFixed(2)}` : `$${x.toFixed(3)}`;
 const kt = (n) => `${Math.round(n / 1000)}k`;
@@ -485,7 +488,7 @@ function renderSetup(st) {
 
 async function api(path, body = {}) {
   try {
-    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-tollgate": "1" }, body: JSON.stringify(body) });
+    const r = await fetch(path, { method: "POST", headers: { "content-type": "application/json", "x-tollgate": "1", "x-tollgate-token": TOKEN }, body: JSON.stringify(body) });
     return await r.json();
   } catch (e) { return { ok: false, error: `Couldn't reach Tollgate (${e.message}).` }; }
 }
@@ -683,7 +686,7 @@ function renderDetail() {
 async function refresh() {
   if (quitting) return;
   try {
-    const r = await fetch(`/api/state?session=${encodeURIComponent(follow ? "" : chosen ?? "")}`, { cache: "no-store" });
+    const r = await fetch(`/api/state?session=${encodeURIComponent(follow ? "" : chosen ?? "")}`, { cache: "no-store", headers: { "x-tollgate-token": TOKEN } });
     const next = await r.json();
     if (next.error) throw new Error(next.error);
     state = next;

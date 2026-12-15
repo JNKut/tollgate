@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { openWindow, startPopup, VERSION } from "../packages/sessions/popup.mjs";
+import { openWindow, startPopup, tokenFile, VERSION } from "../packages/sessions/popup.mjs";
 import * as setupLib from "../packages/sessions/setup.mjs";
 import { runStatusline } from "../packages/sessions/statusline.mjs";
 import { diagnostics, feedbackUrl } from "../packages/sessions/feedback.mjs";
@@ -25,12 +25,13 @@ const [cmd = "popup", ...rest] = argv[0]?.startsWith("--") && !["--help"].includ
 process.env.TOLLGATE_RUNS ??= join(HOME, "runs.jsonl");
 process.env.TOLLGATE_CANARY_CMD ??= `node "${SELF}" canary`;
 
-// ~/.tollgate/.env: KEY=VALUE lines; never overrides the real environment
+// ~/.tollgate/.env: KEY=VALUE lines, only the names Tollgate uses; never overrides the real environment
+const ENV_ALLOWED = new Set(["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]);
 const envFile = join(HOME, ".env");
 if (existsSync(envFile)) {
   for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/);
-    if (m && !line.trim().startsWith("#") && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
+    if (m && ENV_ALLOWED.has(m[1]) && !line.trim().startsWith("#") && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
   }
 }
 
@@ -40,7 +41,12 @@ const PORT = 7457;
 const BASE = `http://127.0.0.1:${PORT}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const get = (path) => fetch(BASE + path, { signal: AbortSignal.timeout(1500) }).then((r) => (r.ok ? r.text() : null)).catch(() => null);
-const post = (path) => fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json", "x-tollgate": "1" }, body: "{}", signal: AbortSignal.timeout(1500) }).catch(() => null);
+// the running server's per-run token is in ~/.tollgate/popup-<port>.token (0600); an older server has none and doesn't need it
+const post = (path) => {
+  let token = "";
+  try { token = readFileSync(join(HOME, tokenFile(PORT)), "utf8").trim(); } catch { /* older server, or not running */ }
+  return fetch(BASE + path, { method: "POST", headers: { "content-type": "application/json", "x-tollgate": "1", "x-tollgate-token": token, origin: BASE }, body: "{}", signal: AbortSignal.timeout(1500) }).catch(() => null);
+};
 const kickstart = () => spawnSync("launchctl", ["kickstart", `gui/${process.getuid()}/${setupLib.LOGIN_LABEL}`], { stdio: "ignore" }).status === 0;
 
 /**
@@ -48,7 +54,7 @@ const kickstart = () => spawnSync("launchctl", ["kickstart", `gui/${process.getu
  * server running now is this version (an update replaces an older one), then open the window.
  */
 async function runApp() {
-  mkdirSync(HOME, { recursive: true });
+  mkdirSync(HOME, { recursive: true, mode: 0o700 });
   setupLib.installLogin(setup); // on macOS this also starts the server the first time
   let running = await get("/api/ping") === "tollgate-popup";
   if (running && (await get("/api/version")) !== VERSION) {
@@ -217,7 +223,7 @@ Takes effect in new Claude Code sessions. Turn off: node ${SELF} guard off`);
   }
   case "canary":
   case "analyze": {
-    mkdirSync(HOME, { recursive: true });
+    mkdirSync(HOME, { recursive: true, mode: 0o700 });
     const mock = rest.includes("mock");
     const args = cmd === "canary"
       ? withDefaults(rest, mock ? { data: process.env.TOLLGATE_RUNS } : { provider: "anthropic", model: "claude-haiku-5-5", budget: "0.25", data: process.env.TOLLGATE_RUNS })
