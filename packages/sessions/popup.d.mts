@@ -2,7 +2,7 @@
 export type TranscriptRoot = string | { root: string; meta: string | null };
 export function coworkRoots(bases?: string[]): { root: string; meta: string }[];
 export function recentTranscripts(roots: TranscriptRoot | TranscriptRoot[], now?: number): { file: string; st: import("node:fs").Stats; meta: string | null }[];
-export function buildState(roots: TranscriptRoot | TranscriptRoot[], opts?: { session?: string | null; now?: number; ctxWarn?: number; runsPath?: string | null; baseline?: number }): Record<string, any>;
+export function buildState(roots: TranscriptRoot | TranscriptRoot[], opts?: { session?: string | null; now?: number; ctxWarn?: number; runsPath?: string | null; baseline?: number; dataDir?: string | null }): Record<string, any>;
 export function healthState(path: string, opts?: { baseline?: number; model?: string | null }): Record<string, any>;
 export type SetupPaths = { node: string; script: string; envFile: string; dataDir: string };
 export function startPopup(args?: string[], opts?: { setup?: SetupPaths | null }): void;

@@ -16,6 +16,9 @@
  * (`rate_limits`), warns when you'll run out at this pace, and saves a snapshot to
  * ~/.tollgate/limits.jsonl (once a minute at most) so the popup can show them too.
  *
+ * On Claude Code >= 2.1.251 it also saves the `prompt_cache` object per session
+ * (~/.tollgate/cache/<session>.json) so the popup can show exact cache expiry, cost and miss causes.
+ *
  * Tune with env vars: TOLLGATE_CTX_WARN (default 200000 tokens), TOLLGATE_HOME.
  * Test without Claude Code:
  *   echo '{"transcript_path":"/path/to/session.jsonl"}' | node statusline.mjs
@@ -25,6 +28,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { defaultDataDir, fromStatusInput, project, readSnapshots, recordSnapshot, WARN_AT } from "./limits.mjs";
 import { sessionCheck } from "./anomaly.mjs";
+import { recordPromptCache } from "./cacheinfo.mjs";
 import { saveCurrent } from "./hint.mjs";
 import { readIndex, switchCost, TARGETS } from "./modelfit.mjs";
 import { advice, fmtK as k, fmtUsd as money, liveStatus, normalizeModel, parseTranscript } from "./src/core.mjs";
@@ -98,6 +102,7 @@ export function render(input, now = Date.now(), { dataDir = defaultDataDir() } =
   const path = findTranscript(input);
   const name = input.model?.display_name ?? (input.model?.id ? prettyModel(input.model.id) : "Claude");
   try { saveCurrent(dataDir, input.session_id, input.model?.id, now); } catch { /* read-only home */ }
+  recordPromptCache(dataDir, input.session_id, input.prompt_cache, now); // exact cache facts for the popup; no-op on older Claude Code
   const lim = limitsParts(input.rate_limits, now, dataDir);
   const tail = lim.part ? dim(" · ") + lim.part : "";
   const early = (live, ttl) => (lim.warn ? `\n${lim.warn}${lim.kind === "close" && input.model?.id ? yellow(cheaperModelTip(input.model.id, live, ttl)) : ""}` : "");
