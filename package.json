@@ -16,6 +16,7 @@
     "sessions": "tsx packages/sessions/src/cli.ts",
     "popup": "tsx packages/sessions/popup.mjs",
     "bundle": "node scripts/bundle.mjs",
+    "plugin": "node scripts/build-plugin.mjs",
     "mac-app": "node scripts/mac-app/build.mjs"
   },
   "engines": {

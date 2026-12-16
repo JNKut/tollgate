@@ -1,0 +1,9 @@
+{
+  "name": "tollgate",
+  "displayName": "Tollgate",
+  "version": "0.1.0",
+  "description": "Know when to queue or skip another agent, then see which agents drove usage. Local only; stores no prompt text.",
+  "author": { "name": "Tollgate" },
+  "license": "MIT",
+  "keywords": ["subagents", "usage", "limits", "cost"]
+}
