@@ -42,6 +42,7 @@ import { exactCache, readPromptCache } from "./cacheinfo.mjs";
 import { diagnostics, feedbackUrl } from "./feedback.mjs";
 import { defaultDataDir, readLimits } from "./limits.mjs";
 import { fitSummary, guardOn, hintMode, learnIfStale, readIndex, switchSummary, writeConfig } from "./modelfit.mjs";
+import { projectKey, runsState } from "./runsview.mjs";
 import { detectRunaway, toolEventsFile, windowRates } from "./runaway.mjs";
 import * as setupLib from "./setup.mjs";
 import { advice, appName, callCost, compactionWhatIf, findMisses, liveStatus, normalizeModel, parseTranscript } from "./src/core.mjs";
@@ -188,7 +189,7 @@ function usageOf(file, st, meta) {
 }
 
 /**
- * Who used the plan limit: per-session and per-project shares of the 5-hour and weekly windows (see attribution.mjs).
+ * Usage by session (an estimate of who used the plan limit): per-session and per-project shares of the 5-hour and weekly windows (see attribution.mjs).
  * Reads only transcripts modified inside the window; subagent transcripts count toward their parent session.
  */
 export function attributionState(roots, limits = null, now = Date.now()) {
@@ -284,6 +285,8 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
     topPrompts: [...prompts].sort((a, b) => b.usd - a.usd).slice(0, 5),
     health: health(live.empty ? null : live.model),
     attribution: (() => { try { return attributionState(roots, limits, now); } catch { return null; } })(),
+    // multi-agent runs for this session's project (null when the plugin has written nothing)
+    runs: (() => { try { return pick.app === "Cowork" || !dataDir ? null : runsState({ dataDir, project: projectKey(pick.parsed.cwd), now }); } catch { return null; } })(),
   };
 }
 

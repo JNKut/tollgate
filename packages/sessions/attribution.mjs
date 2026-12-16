@@ -1,5 +1,5 @@
 /**
- * "Who used my limit": split the plan-limit percentage across sessions and projects.
+ * "Usage by session": estimate how to split the plan-limit percentage across sessions and projects.
  *
  * Anthropic doesn't publish how usage converts to limit percent, so this attributes by SHARE OF
  * WEIGHTED USAGE inside each window: every turn inside the window is weighted by its API-equivalent

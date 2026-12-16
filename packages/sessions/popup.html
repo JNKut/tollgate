@@ -57,6 +57,7 @@
   main { padding: 12px 12px 4px; max-width: 1080px; margin: 0 auto; }
   /* wide windows: live + limits on the left, details on the right */
   @media (min-width: 760px) {
+    #agents { grid-column: 1; }
     main { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: 0 16px; align-items: start; }
     #setup { grid-column: 1 / -1; grid-row: 3; }
     #live, #limits { grid-column: 1; }
@@ -89,6 +90,31 @@
   .meter i { display: block; height: 100%; background: var(--ok); border-radius: 3px; transition: width .3s var(--ease); }
   .warn .meter i, .meter.warn i { background: var(--warn); } .bad .meter i, .meter.bad i { background: var(--bad); }
 
+  /* parent / subagents / combined, side by side */
+  .totals { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 1px; background: var(--line); }
+  .totals > div { background: var(--surface); padding: 8px 12px 9px; min-width: 0; }
+  .totals .k { text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .totals .v { font-size: var(--t-md); }
+  .totals .comb .v { font-weight: 700; }
+  .totals + .s, .totals-cap { color: var(--muted); font-size: var(--t-xs); padding: 4px 12px 8px; background: var(--surface); }
+  .readout .totals { border-top: 1px solid var(--line); }
+  .totals.flat { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; margin: 2px 0 10px; }
+
+  /* agents: the multi-agent surface at the top of the panel */
+  .agents { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--sp-2); box-shadow: var(--shadow); overflow: hidden; }
+  .agents .decision { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; background: var(--warn-bg); color: var(--warn); border-bottom: 1px solid color-mix(in srgb, currentColor 22%, transparent); }
+  .agents .decision .i { margin-top: 1px; }
+  .agents .decision p { margin: 0; color: var(--text); font-size: var(--t-sm); line-height: 1.45; font-weight: 600; }
+  .agents .decision small { display: block; color: var(--muted); font-weight: 400; font-size: var(--t-xs); margin-top: 2px; }
+  .agents .head { display: flex; gap: 6px; align-items: center; padding: 9px 12px 4px; font-weight: 650; font-size: var(--t-sm); }
+  .agents .head .i { color: var(--accent); }
+  .agents ul { list-style: none; margin: 0; padding: 0 12px 6px 34px; }
+  .agents li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: var(--t-sm); min-width: 0; }
+  .agents li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .agents li .m { color: var(--muted); white-space: nowrap; }
+  .agents .tally { padding: 6px 12px 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-xs); }
+  .agents .decision + .tally { border-top: 0; }
+
   /* panels, and the grouped list of collapsible sections */
   .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); margin-bottom: var(--sp-2); padding: 12px 12px 12px; box-shadow: var(--shadow); }
   .panel h2 { font-size: var(--t-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
@@ -105,6 +131,9 @@
   summary .ttl { font-weight: 650; min-width: 0; line-height: 1.3; text-wrap: balance; }
   summary .sum { margin-left: auto; flex: none; color: var(--muted); font-size: var(--t-sm); white-space: nowrap; display: flex; align-items: center; gap: 4px; min-width: 0; }
   details.sec[open] > summary .sum { color: var(--muted); }
+  details.sec > summary:has(.sum.long) { flex-wrap: wrap; row-gap: 0; }
+  summary .sum.long { flex: 1 0 100%; margin: -2px 0 0 19px; white-space: normal; text-align: left; line-height: 1.35; font-size: var(--t-xs); }
+  summary .sum .i { color: var(--warn); }
   .body { padding: 0 12px 12px 31px; }
 
   .row { display: flex; gap: 10px; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--t-sm); }
@@ -132,7 +161,7 @@
   .ahead { color: var(--warn); font-size: var(--t-xs); margin-top: 5px; display: flex; gap: 5px; align-items: flex-start; }
   .ahead .i { margin-top: 1px; }
 
-  /* who used the limit: the all-sessions strip under the meters, and the breakdown section */
+  /* usage by session (estimated): the all-sessions strip under the meters, and the breakdown section */
   .panel.strip { padding: 10px 12px; }
   .panel.strip h2 { margin-bottom: 8px; }
   .panel .stack.sharebar { margin-top: 0; }
@@ -160,7 +189,10 @@
   .arow .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .arow.me .nm { font-weight: 650; }
   .arow .pc { margin-left: auto; flex: none; font-weight: 600; }
-  .arow .l2 { display: block; color: var(--muted); font-size: var(--t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .arow .l2 { display: block; color: var(--muted); font-size: var(--t-xs); line-height: 1.4; overflow-wrap: anywhere; }
+  .areport { margin: 2px 0 4px; font-size: var(--t-xs); color: var(--text); }
+  .areport b { font-weight: 650; }
+  .est { color: var(--muted); font-style: italic; font-weight: 400; }
   .arow .abar { height: 4px; border-radius: 2px; background: var(--line); margin-top: 3px; overflow: hidden; }
   .arow .abar i { display: block; height: 100%; background: var(--s1); border-radius: 2px; }
 
@@ -172,6 +204,7 @@
   .tag.you { background: var(--idle-bg); color: var(--text); font-weight: 500; }
   .tag.ok { background: var(--ok-bg); color: var(--ok); }
   .tag.drift { background: var(--bad-bg); color: var(--bad); }
+  .stale-t { color: var(--warn); font-weight: 650; }
   .tag.collect { background: var(--warn-bg); color: var(--warn); }
   .model .tag:last-child { margin-left: auto; }
   .suite { padding: 7px 0; border-top: 1px solid var(--line); font-size: var(--t-sm); }
@@ -240,7 +273,7 @@
   <select id="pick" aria-label="Session"></select>
   <button class="iconbtn" id="bell" aria-pressed="false" aria-label="Desktop alerts" title="Desktop notifications when there's something to act on"></button>
 </header>
-<main id="app"><div id="live"><div class="skel" aria-label="Reading your Claude sessions…" role="status"><i></i><i></i><i></i></div></div><div id="limits"></div><div id="setup"></div><div id="detail"></div></main>
+<main id="app"><div id="agents"></div><div id="live"><div class="skel" aria-label="Reading your Claude sessions…" role="status"><i></i><i></i><i></i></div></div><div id="limits"></div><div id="setup"></div><div id="detail"></div></main>
 <footer id="foot"></footer>
 
 <script>
@@ -324,15 +357,20 @@ const noCI = (t) => String(t).replace(/ \(95% CI[^)]*\)/, "");
 const STALE_MS = 2 * 86400_000;
 const MIN_GAP_MS = 3600_000; // runs closer than this don't capture day-to-day variation
 
-/** Drift on the model this Claude Code session is using: worth a banner of its own. */
-function yourDrift(st) {
-  const ds = (st.health?.series ?? []).filter((s) => s.yours && s.status === "drift");
+/**
+ * One evidence-matching line for the Model health summary: the suite, metric and direction of what the analyzer
+ * flagged, and how long ago the latest run was. It says nothing the findings don't support.
+ */
+function driftNote(h) {
+  const ds = h.series.filter((s) => s.status === "drift" && s.findings?.length);
   if (!ds.length) return null;
-  const f = ds[0].findings[0];
-  const what = ds.flatMap((s) => s.findings.map((f) => `${f.metric} ${f.direction === "up" ? "rose" : "fell"}`));
-  return { key: `drift:${ds.map((s) => `${s.series}@${s.findings[0]?.alarmAt}`).join(",")}`, cls: "bad",
-    title: `${model(ds[0].model)} behaves differently`,
-    body: `Your canaries caught a change in the model you're using: ${[...new Set(what)].slice(0, 3).join(", ")}${f?.estimatedStartAt ? `, starting around ${day(Date.parse(f.estimatedStartAt))}` : ""}. Details under Model health.` };
+  const ordered = [...ds.filter((s) => s.yours), ...ds.filter((s) => !s.yours)];
+  const items = ordered.flatMap((s) => s.findings.map((f) => `${s.suite} ${f.metric} ${f.direction === "up" ? "rose" : "fell"}`));
+  const last = Math.max(...h.series.map((s) => s.lastAt ?? 0));
+  const age = !last ? "" : Date.now() - last < 60_000 ? " · last checked just now" : ` · last checked ${dur(Date.now() - last)} ago`;
+  const more = items.length > 1 ? ` (+${items.length - 1} more)` : "";
+  const stale = last && Date.now() - last > STALE_MS;
+  return `${esc(items[0])}${more}${stale ? `${esc(age)}<span class="stale-t"> · stale</span>` : esc(age)}`;
 }
 
 const weekday = (ms) => new Date(ms).toLocaleDateString([], { weekday: "short" });
@@ -350,10 +388,10 @@ let openMap = (() => {
 })();
 const isOpen = (id) => openMap[id] ?? !!DEFAULT_OPEN[id];
 /** A collapsible section: chevron, title, a one-line summary for when it's closed, and the body. */
-function section(id, title, summary, body, { forced = false } = {}) {
+function section(id, title, summary, body, { forced = false, long = false } = {}) {
   const open = forced || isOpen(id);
   return `<details class="sec" data-sec="${id}"${forced ? " data-forced" : ""}${open ? " open" : ""}>
-    <summary>${icon("chevron", "sm chev")}<span class="ttl">${title}</span><span class="sum num">${summary}</span></summary>
+    <summary>${icon("chevron", "sm chev")}<span class="ttl">${title}</span><span class="sum num${long ? " long" : ""}">${summary}</span></summary>
     <div class="body">${body}</div></details>`;
 }
 // toggle doesn't bubble; listen in the capture phase. Re-renders set `open` to the remembered value, so writing it back is a no-op.
@@ -370,8 +408,9 @@ function limitsSection(st) {
   const L = st.limits;
   if (!L) return "";
   const fresh = L.ageMs < 2 * 60_000;
-  const from = L.source === "claude-code" ? "from Claude Code" : "from the Claude app";
-  let html = `<section class="panel"><h2>Plan limits <span>${from} · ${fresh ? "live" : ago(L.at)}</span></h2>`;
+  const from = limitSource(L);
+  const stale = L.ageMs > STALE_LIMIT_MS;
+  let html = `<section class="panel"><h2>Plan limits <span>${from} · ${fresh ? "live" : stale ? `<b class="stale-t">stale, ${ago(L.at)}</b>` : ago(L.at)}</span></h2>`;
   for (const [key, name] of [["fiveHour", "5-hour"], ["sevenDay", "Weekly"]]) {
     const w = L[key];
     if (!w) continue;
@@ -381,10 +420,12 @@ function limitsSection(st) {
       <div class="bar-sm ${cls}"><i style="width:${Math.min(100, w.pct).toFixed(1)}%"></i></div>
       ${pct >= 100 ? ahead(`Limit reached. Claude Code, Cowork and chats wait until it resets.`) : w.eta ? ahead(`At this pace you'll hit it around ${resetText(w.eta)}.`) : ""}${pct < 100 ? usualText(w.usual) : ""}</div>`;
   }
-  if (L.source === "claude-app") html += `<p class="note">The Claude app only saves these now and then. For live numbers, use Tollgate's status line in Claude Code in the terminal.</p>`;
-  else if (L.ageMs > 15 * 60_000) html += `<p class="note">Saved the last time Claude Code updated its status line. If you've used Claude since, it's higher now.</p>`;
+  if (L.source === "claude-app") html += `<p class="note">${stale ? '<b class="stale-t">Stale.</b> ' : ""}The Claude app only saves these now and then. For live numbers, use Tollgate's status line in Claude Code in the terminal.</p>`;
+  else if (stale) html += `<p class="note"><b class="stale-t">Stale.</b> Saved the last time Claude Code updated its status line. If you've used Claude since, it's higher now.</p>`;
   return html + `</section>`;
 }
+const STALE_LIMIT_MS = 15 * 60_000; // older than this, the saved % is probably lower than the real one
+const limitSource = (L) => L.source === "claude-code" ? "from Claude Code" : "from the Claude app";
 const ahead = (text) => `<div class="ahead">${icon("clock", "sm")}<span>${text}</span></div>`;
 
 /** Where a window ends up at your usual pace (learned from when in the day you use Claude), or "". */
@@ -395,9 +436,10 @@ function usualText(u) {
   return ahead(`At your usual pace it ends around ${Math.min(99, u.endPct)}%${range} when it resets.`);
 }
 
-// ---- who used my limit: shares of each plan-limit window by session and project (attribution.mjs) ----
+// ---- usage by session: estimated shares of each plan-limit window by session and project (attribution.mjs) ----
 const pctOf = (share) => { const p = Math.round(share * 100); return p === 0 && share > 0 ? "<1%" : `${p}%`; };
 const ptsOf = (x) => x == null ? "" : `≈${x < 10 ? Math.round(x * 10) / 10 : Math.round(x)} pts`;
+const ptsEst = (x) => x == null ? "" : `${ptsOf(x)} (estimate)`;
 // "tollgate · Terminal", or just "Cowork" when project and app are the same
 const placeOf = (s) => [...new Set([s.project, s.app].filter(Boolean))].join(" · ");
 /** Select a session as if picked in the dropdown (the one place that changes the selection). */
@@ -409,7 +451,7 @@ const winName = { fiveHour: "5-hour window", sevenDay: "7-day window" };
 function attribStrip(st) {
   const A = st.attribution?.fiveHour;
   if (!A) return "";
-  const head = `<h2>All sessions <span>${A.approx ? "last 5 h, approximate" : "share of 5-hour usage"}</span></h2>`;
+  const head = `<h2>Usage by session <span>${A.approx ? "estimate · last 5 h" : "estimated share of 5-hour use"}</span></h2>`;
   if (!A.sessionCount) return `<section class="panel strip">${head}<p class="note" style="margin:0">No usage in this window yet.</p></section>`;
   const top = A.sessions.slice(0, 3);
   const rest = A.sessions.slice(3);
@@ -417,10 +459,10 @@ function attribStrip(st) {
   const me = A.sessions.find((x) => x.id === st.selected);
   const colors = ["--s1", "--s2", "--s3"];
   const label = (x) => `${placeOf(x)} ${pctOf(x.share)}`;
-  const aria = A.sessionCount === 1 ? `All of the 5-hour usage: ${placeOf(top[0])}` : `Share of 5-hour usage: ${top.map(label).join(", ")}${restShare > 0 ? `, others ${pctOf(restShare)}` : ""}`;
+  const aria = A.sessionCount === 1 ? `All of the 5-hour usage: ${placeOf(top[0])}` : `Estimated share of 5-hour usage: ${top.map(label).join(", ")}${restShare > 0 ? `, others ${pctOf(restShare)}` : ""}`;
   let html = `<section class="panel strip">${head}`;
   if (A.sessionCount === 1) {
-    return html + `<div class="all"><b>All of it:</b> ${top[0].id === st.selected ? "this session" : esc(placeOf(top[0]))}${A.pct != null ? ` <span class="m num">· ${ptsOf(A.pct)} of the limit</span>` : ""}</div></section>`;
+    return html + `<div class="all"><b>All of it:</b> ${top[0].id === st.selected ? "this session" : esc(placeOf(top[0]))}${A.pct != null ? ` <span class="m num">· ${ptsEst(A.pct)} of the limit</span>` : ""}</div></section>`;
   }
   html += `<div class="stack sharebar" role="img" aria-label="${esc(aria)}">${top.map((x, i) => `<i${x.id === st.selected ? ' class="me"' : ""} style="flex:${Math.max(1, x.share * 1000)};background:var(${colors[i]})"></i>`).join("")}${restShare > 0 ? `<i${me && !top.includes(me) ? ' class="me"' : ""} style="flex:${Math.max(1, restShare * 1000)};background:var(--s4)"></i>` : ""}</div><div class="shares">`;
   const row = (x, i) => {
@@ -441,31 +483,32 @@ function attribStrip(st) {
 function attribWindow(st, key) {
   const A = st.attribution[key];
   const span = A.approx ? "rolling, approximate" : `since ${resetText(A.start)}`;
-  const used = A.pct != null ? `${Math.round(A.pct)}% used` : "limit % unknown";
-  let html = `<div class="awin"><b>${winName[key]}</b><span class="num">${span} · ${used}</span></div>`;
+  const L = st.limits;
+  const reported = A.pct != null && L ? `<div class="areport num"><b>${key === "fiveHour" ? "5-hour" : "Weekly"} ${Math.round(A.pct)}% used</b><span> · ${limitSource(L)}${L.ageMs > STALE_LIMIT_MS ? ` · <b class="stale-t">stale, ${ago(L.at)}</b>` : ""}</span></div>` : `<div class="areport">Limit % unknown</div>`;
+  let html = `<div class="awin"><b>${winName[key]}</b><span class="num">${span}</span></div>${reported}`;
   if (!A.sessionCount) return html + `<p class="note">No usage in this window.</p>`;
   const rowFor = (name, sub, x, mine, id) => {
-    const inner = `<span class="l1"><span class="nm">${esc(name)}</span>${mine ? '<span class="you">viewing</span>' : ""}<b class="pc num">${pctOf(x.share)}</b></span><span class="l2 num">${esc([sub, A.pct != null ? ptsOf(x.points) : "", usd(x.usd)].filter(Boolean).join(" · "))}</span><div class="abar"><i style="width:${Math.min(100, x.share * 100).toFixed(1)}%"></i></div>`;
+    const inner = `<span class="l1"><span class="nm">${esc(name)}</span>${mine ? '<span class="you">viewing</span>' : ""}<b class="pc num">${pctOf(x.share)}</b></span><span class="l2 num">${esc([sub, A.pct != null ? ptsEst(x.points) : "", usd(x.usd)].filter(Boolean).join(" · "))}</span><div class="abar"><i style="width:${Math.min(100, x.share * 100).toFixed(1)}%"></i></div>`;
     return id && canPick(id) ? `<button class="arow${mine ? " me" : ""}" data-pick="${esc(id)}">${inner}</button>` : `<div class="arow${mine ? " me" : ""}">${inner}</div>`;
   };
-  html += `<div class="asub">By session</div>`;
+  html += `<div class="asub">By session <span class="est">(estimate)</span></div>`;
   html += A.sessions.map((x) => rowFor(x.label, `${placeOf(x)}${x.subUsd > 0 ? `, incl. ${usd(x.subUsd)} subagents` : ""}`, x, x.id === st.selected, x.id)).join("");
   if (A.othersSessions) html += rowFor(`${A.othersSessions.count} more session${A.othersSessions.count > 1 ? "s" : ""}`, "", A.othersSessions, false, null);
-  html += `<div class="asub">By project</div>`;
+  html += `<div class="asub">By project <span class="est">(estimate)</span></div>`;
   html += A.projects.map((x) => rowFor(x.project, `${x.sessions} session${x.sessions > 1 ? "s" : ""}`, x, x.project === st.session?.project, null)).join("");
   if (A.othersProjects) html += rowFor(`${A.othersProjects.count} more project${A.othersProjects.count > 1 ? "s" : ""}`, "", A.othersProjects, false, null);
   return html;
 }
 
-/** "Who used my limit": breakdown by session and project for both windows. Closed by default. */
+/** "Usage by session": estimated breakdown by session and project for both windows. Closed by default. */
 function attribSection(st) {
   const a = st.attribution;
   if (!a?.fiveHour) return "";
   const F = a.fiveHour;
-  const summary = !F.sessionCount ? "no usage yet" : F.sessionCount === 1 ? "1 session · all of it" : `${F.sessionCount} sessions · top: ${esc(F.sessions[0].project)} ${pctOf(F.sessions[0].share)}`;
+  const summary = !F.sessionCount ? "no usage yet" : F.sessionCount === 1 ? "est. 1 session · all of it" : `est. · top: ${esc(F.sessions[0].project)} ${pctOf(F.sessions[0].share)}`;
   const body = attribWindow(st, "fiveHour") + attribWindow(st, "sevenDay") + `
-    <p class="note">Anthropic doesn't publish how usage becomes limit percent, so this is an estimate: each window's used percent is split by each session's share of API-equivalent cost in that window (weighting models, cache and output against each other). Subagents count toward their session.${a.hasLimits ? "" : " No limit data yet, so the windows are the last 5 hours and 7 days (approximate) and only shares are shown."}${a.unpriced?.length ? ` No price known for ${esc(a.unpriced.join(", "))}; those turns count as 0.` : ""} Use in chats outside Claude Code and Cowork isn't visible here.</p>`;
-  return section("attrib", "Who used my limit", summary, body);
+    <p class="note">Shares and points here are estimates. The "% used" for each window is what ${st.limits ? esc(limitSource(st.limits).replace("from ", "")) : "your plan"} reported. Anthropic doesn't publish how usage becomes limit percent, so that figure is split by each session's share of API-equivalent cost in the window (weighting models, cache and output against each other). Subagents count toward their session.${a.hasLimits ? "" : " No limit data yet, so the windows are the last 5 hours and 7 days (approximate) and only shares are shown."}${a.unpriced?.length ? ` No price known for ${esc(a.unpriced.join(", "))}; those turns count as 0.` : ""} Use in chats outside Claude Code and Cowork isn't visible here.</p>`;
+  return section("attrib", "Usage by session", summary, body);
 }
 
 // session rows in the strip and the breakdown select that session, like the picker
@@ -530,7 +573,7 @@ function notifyLimits(st) {
 function healthSection(st) {
   const h = st.health;
   if (!h) return "";
-  const wrap = (summary, body, forced = false) => section("health", "Model health", summary, body, { forced });
+  const wrap = (summary, body, long = false) => section("health", "Model health", summary, body, { long });
   if (!h.available) {
     return wrap("off", `<p class="note">Start the popup with <code>npm run popup</code> to see whether your models' behaviour has changed.</p>`);
   }
@@ -556,9 +599,9 @@ function healthSection(st) {
     if (last && Date.now() - last > STALE_MS) html += `<p class="note">Last run ${dur(Date.now() - last)} ago, so this may be out of date.</p>`;
   }
   html += `<p class="note">Alerts are tuned to about 1 false alarm per 90 days per suite, across all its checks. Baseline: first ${h.baseline} runs of each suite.</p>${checksLine(st)}`;
-  const drift = h.series.some((s) => s.status === "drift");
-  const summary = drift ? `<span class="tag drift">DRIFT</span>` : h.series.some((s) => s.status === "collecting-baseline") ? `<span class="tag collect">learning normal</span>` : `<span class="tag ok">no change</span>`;
-  return wrap(summary, html, drift);
+  const note = driftNote(h);
+  const summary = note ? `${icon("alert", "sm")}<span>${note}</span>` : h.series.some((s) => s.status === "collecting-baseline") ? `<span class="tag collect">learning normal</span>` : `<span class="tag ok">no change</span>`;
+  return wrap(summary, html, !!note);
 }
 
 /** The scheduled checks and the check started from this window, with buttons to change them. */
@@ -697,7 +740,7 @@ function notifyDrift(st) {
     notified.add(id);
     const f = s.findings[0];
     if (alerts && !firstRender && f) {
-      try { new Notification(`Tollgate: ${model(s.model)} drifted (${s.suite})`, { body: `${cap(f.metric)} ${f.direction === "up" ? "rose" : "fell"}: ${noCI(f.baseline)} → ${noCI(f.recent)}`, tag: `tollgate-${s.series}` }); } catch {}
+      try { new Notification(`Tollgate: ${s.suite} ${f.metric} ${f.direction === "up" ? "rose" : "fell"} on ${model(s.model)}`, { body: `${noCI(f.baseline)} → ${noCI(f.recent)}`, tag: `tollgate-${s.series}` }); } catch {}
     }
   }
 }
@@ -731,10 +774,24 @@ function banner(v, role, ic) {
   return `<div class="verdict ${v.cls}" role="${role}">${icon(ic)}<h1>${esc(v.title)}</h1><p>${esc(v.body)}</p></div>`;
 }
 
-/** Small "exact" / "estimated" label on the Cache readout: exact when Claude Code's own numbers are in use. */
+const STALE_CACHE_MS = 15 * 60_000; // an exact record older than this hasn't been refreshed by Claude Code in a while
+/** Small "exact · 2m ago" / "estimated" label on the Cache readout: exact when Claude Code's own numbers are in use. */
 function cacheSrc(st) {
-  const exact = !!st.cacheExact;
-  return `<span class="src" title="${exact ? "Reported by Claude Code (its status line), not inferred from the log." : "Inferred from the session log. Set up the Tollgate status line (Claude Code 2.1.251 or later) for exact numbers."}">${exact ? "exact" : "estimated"}</span>`;
+  const ex = st.cacheExact;
+  if (!ex) return `<span class="src" title="Inferred from the session log. Set up the Tollgate status line (Claude Code 2.1.251 or later) for exact numbers.">estimated</span>`;
+  const stale = ex.recordedAt != null && Date.now() - ex.recordedAt > STALE_CACHE_MS;
+  const age = ex.recordedAt != null ? ` · ${ago(ex.recordedAt)}` : "";
+  return `<span class="src${stale ? " stale-t" : ""}" title="Reported by Claude Code (its status line), not inferred from the log. Record saved ${ex.recordedAt != null ? ago(ex.recordedAt) : "at an unknown time"}${stale ? "; Claude Code hasn't refreshed it in a while, so treat it as stale" : ""}.">exact${age}${stale ? " · stale" : ""}</span>`;
+}
+
+/** Parent, subagents and combined cost side by side. `flat` draws it as its own bordered block (inside a section body). */
+function totalsBlock(st, parentUsd, { flat = false, caption = true } = {}) {
+  const n = st.subagents?.count ?? 0;
+  const cells = n
+    ? [["Session", parentUsd, ""], [`Subagents (${n})`, st.subagents.usd, ""], ["Combined", parentUsd + st.subagents.usd, "comb"]]
+    : [["Session", parentUsd, "comb"]];
+  const grid = `<div class="totals${flat ? " flat" : ""}" style="--n:${cells.length}">${cells.map(([k, v, c]) => `<div class="${c}"><div class="k">${esc(k)}</div><div class="v num">${usd(v)}</div></div>`).join("")}</div>`;
+  return grid + (caption ? `<div class="totals-cap">API-equivalent cost, not a bill</div>` : "");
 }
 
 /** Runaway warning (see runaway.mjs): only while the session is live and something looks stuck or too fast. */
@@ -756,6 +813,30 @@ function exactRebuilds(st) {
   return html;
 }
 
+const runAge = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? "<1 min" : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+/**
+ * Multi-agent block under the top bar: agents running in this project, the one warning to act on (if the
+ * latest queue check tripped in the last 10 minutes), and a small tally. Absent when there's nothing to show.
+ */
+function renderAgents(st) {
+  const r = st.runs;
+  const el = $("agents");
+  if (!r || (!r.running?.length && !r.decision)) { el.innerHTML = ""; return; }
+  const n = r.running.length;
+  const proj = esc(r.project ? r.project.split("/").filter(Boolean).pop() : st.session?.project);
+  let html = `<section class="agents" aria-label="Agents">`;
+  if (r.decision) html += `<div class="decision" role="alert">${icon("alert")}<p>${esc(r.decision.reason)}<small>Checked ${ago(r.decision.t)}${r.decision.source === "estimated" ? " · limit is estimated" : ""}</small></p></div>`;
+  if (n) {
+    html += `<div class="head">${icon("activity", "sm")}<span>${n} agent${n > 1 ? "s" : ""} running in ${proj}</span></div><ul>`;
+    html += r.running.slice(0, 6).map((a) => `<li><span title="${esc(a.type)}">${esc(a.type)}</span><span class="m num">${esc(runAge(Date.now() - a.t))}</span></li>`).join("");
+    if (n > 6) html += `<li><span>+${n - 6} more</span></li>`;
+    html += `</ul>`;
+  }
+  const t = r.today;
+  if (t && t.warnings > 0) html += `<div class="tally num">Warnings today: ${t.warnings} · held: ${t.held}</div>`;
+  el.innerHTML = html + `</section>`;
+}
+
 /** Verdict and readout: redrawn every second so the countdown stays live. */
 function renderLive() {
   const st = state;
@@ -767,9 +848,7 @@ function renderLive() {
   let html = rw ? banner(rw, "alert", rw.icon) : "";
   if (rw) notify(rw);
   html += banner(v, "status", v.icon ?? LEVEL_ICON[v.cls]);
-  const d = yourDrift(st);
-  if (d) html += banner(d, "alert", "activity");
-  document.title = rw ? `⚠ ${rw.title} · Tollgate` : d ? `⚠ ${d.title} · Tollgate` : v.cls === "bad" || v.cls === "warn" ? `⚠ ${v.title} · Tollgate` : l.empty ? "Tollgate" : `${usd(l.sessionUsd)} · Tollgate`;
+  document.title = rw ? `⚠ ${rw.title} · Tollgate` : v.cls === "bad" || v.cls === "warn" ? `⚠ ${v.title} · Tollgate` : l.empty ? "Tollgate" : `${usd(l.sessionUsd)} · Tollgate`;
   if (!l.empty) {
     const left = l.cacheExpiresAt - Date.now(), warm = left > 0;
     const ctxCls = l.context > st.ctxWarn ? "warn" : "";
@@ -782,9 +861,10 @@ function renderLive() {
       <div class="facts">
         ${fact("Context", kt(l.context), `warn at ${kt(st.ctxWarn)}`, ctxCls, l.context / st.ctxWarn)}
         ${fact("This prompt", usd(l.promptUsd), "since your last message")}
-        ${fact("Session", usd(l.sessionUsd), st.subagents?.count ? `+${usd(st.subagents.usd)} in subagents` : `${st.session.turns} turns · ${st.session.prompts} prompts`)}
         ${fact("Model", esc(model(l.model)), st.session.compactions ? `${st.session.compactions} compaction${st.session.compactions > 1 ? "s" : ""}` : "no compactions")}
+        ${fact("Turns", `${st.session.turns}`, `${st.session.prompts} prompts`)}
       </div>
+      ${totalsBlock(st, l.sessionUsd)}
     </div>`;
   }
   $("live").innerHTML = html;
@@ -795,6 +875,7 @@ function renderLive() {
 function renderDetail() {
   const st = state;
   renderPicker(st);
+  renderAgents(st);
   notifyDrift(st);
   notifyLimits(st);
   renderSetup(st);
@@ -809,13 +890,15 @@ function renderDetail() {
   const b = st.breakdown;
   if (b.total > 0) {
     const segs = [["Cache reads", b.cacheRead, "--s1"], ["Cache writes", b.cacheWrite, "--s2"], ["Output", b.output, "--s3"], ["Input", b.input, "--s4"]];
-    html += section("money", "Where the money went", usd(b.total), `
+    const nSub = st.subagents?.count ?? 0;
+    html += section("money", "Where the money went", nSub ? `combined ${usd(b.total + st.subagents.usd)}` : usd(b.total), `
+      ${nSub ? totalsBlock(st, b.total, { flat: true, caption: false }) : ""}
+      ${nSub ? `<p class="note" style="margin:0 0 6px">The bar splits the parent session (${usd(b.total)}) by token type.</p>` : ""}
       <div class="stack">${segs.filter((s) => s[1] > 0).map((s) => `<i style="flex:${s[1]};background:var(${s[2]})" title="${s[0]}"></i>`).join("")}</div>
       <div class="legend">${segs.map((s) => `<div><span class="dot" style="background:var(${s[2]})"></span>${s[0]}<b class="num">${usd(s[1])}</b></div>`).join("")}</div>
-      ${st.subagents?.count ? `<div class="row"><span class="t">Plus ${st.subagents.count} subagent${st.subagents.count > 1 ? "s" : ""} it started</span><span class="m num">+${usd(st.subagents.usd)} → ${usd(b.total + st.subagents.usd)}</span></div>` : ""}
       ${st.recordedUsd != null ? `<p class="note">Claude Code's own tally for this session: <span class="num">${usd(st.recordedUsd)}</span> (includes subagents).</p>` : ""}
       ${b.unpriced.length ? `<p class="note">No price known for ${esc(b.unpriced.join(", "))}; those turns count as $0.</p>` : ""}
-      <p class="note">API-equivalent prices. On a subscription this is usage, not a bill.</p>`);
+      <p class="note">All dollars here are API-equivalent prices. On a subscription this is usage, not a bill.</p>`);
   }
 
   html += attribSection(st);
