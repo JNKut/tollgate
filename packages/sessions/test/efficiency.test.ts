@@ -66,6 +66,21 @@ describe("report card", () => {
     expect(E.agentCard(E.profileTranscript(transcript([{ tools: [{ name: "Edit", input: { file_path: "/r/a" } }] }]))).readOnly).toBe(false);
     expect(E.agentCard(E.profileTranscript(transcript([{ model: "claude-haiku-5-5", tools: [read("/r/a")] }]))).fit).toBeNull();
   });
+  it("chained read-only Bash commands (cd && grep | head) stay read-only", () => {
+    for (const cmd of ["cd /r/pkg && grep -rn foo . | head -20", "cd /r && find . -name 'x*' -not -path '*/node_modules/*'; sed -n 1,40p a.mjs", "grep -rn foo /r 2>/dev/null | wc -l", "cd /r\nls", "cd /r", `cd /r && grep -rniE "runaway|repeat|streak" --include=*.ts .`, "grep -n 'a->b' x.mjs | head"])
+      expect(E.readOnlyBash(cmd), cmd).toBe(true);
+    for (const cmd of ["cd /r && npm test", "cd /r && rm -rf dist", "grep foo a > b", "find . -name '*.tmp' -delete", "find . -exec touch {} \\;", "ls && sleep 5", "grep 'a|b' x > out", "echo \"x\" | sh", ""])
+      expect(E.readOnlyBash(cmd), cmd).toBe(false);
+    const c = E.agentCard(E.profileTranscript(transcript([{ tools: [bash("cd /r/pkg && grep -rn foo . | head"), bash("cd /r/pkg && sed -n 18,60p runaway.mjs")] }])));
+    expect(c.readOnly).toBe(true);
+  });
+  it("a report handed back with SubagentHandback counts as the final report", () => {
+    const report = "x".repeat(12_000);
+    const c = E.agentCard(E.profileTranscript(transcript([{ tools: [read("/r/a.ts")] }, { tools: [{ name: "SubagentHandback", input: { message: report } }] }])));
+    expect(c.resultTokens).toBe(3_000);
+    expect(c.flags.map((f) => f.kind)).toContain("bigreport");
+    expect(c.readOnly).toBe(true);
+  });
   it("low cache use is flagged after 5 requests", () => {
     const c = E.agentCard(E.profileTranscript(transcript(Array.from({ length: 6 }, () => ({ ctx: 20_000, read: 2_000 })))));
     expect(c.flags.map((f) => f.kind)).toContain("lowcache");

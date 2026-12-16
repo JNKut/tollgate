@@ -43,6 +43,21 @@ export const DEFAULT_AGENT_USD = 0.5; // no history yet: assume a typical subage
 
 const WRITE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 const READ_BASH = /^\s*(ls|cat|head|tail|wc|grep|rg|egrep|find|fd|tree|file|stat|du|pwd|echo|which|sed -n|awk|sort|uniq|cut|jq|git (log|status|diff|show|blame|ls-files|grep|rev-parse|branch))\b/;
+const WRITE_BASH = /[>]|\brm\b|\bmv\b|\s-delete\b|\s-exec(dir)?\b|\bnpm (i|install|run)\b|\bgit (commit|push|add|checkout|reset|merge|rebase)\b/;
+/**
+ * A Bash command only reads when every part of it (split on &&, ||, ;, | and newlines) is a read command or a
+ * `cd`, and nothing in it writes. Quoted text is ignored, and redirecting stderr away (2>/dev/null, 2>&1)
+ * doesn't count as writing.
+ */
+export function readOnlyBash(command) {
+  // quoted text (grep patterns like "a|b" or "x->y") is an argument, not shell syntax: drop it before looking
+  const cmd = String(command ?? "").replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, "''").replace(/\b2>\s*(\/dev\/null|&1)/g, "");
+  if (WRITE_BASH.test(cmd)) return false;
+  const parts = cmd.split(/&&|\|\||[;|\n]/).map((s) => s.trim()).filter(Boolean);
+  return parts.length > 0 && parts.every((s) => /^cd(\s|$)/.test(s) || READ_BASH.test(s));
+}
+/** The tool a subagent hands its final report back with; its input.message is the report. */
+const HANDBACK_TOOL = "SubagentHandback";
 const HAIKU = "claude-haiku-5-5";
 const isHaiku = (m) => /haiku/.test(String(m ?? ""));
 const tokensOf = (chars) => Math.round(chars / 4);
@@ -110,8 +125,10 @@ export function profileTranscript(text) {
     if (d.type !== "assistant" || !m.usage || m.model === "<synthetic>") continue;
     const id = m.id ?? d.requestId ?? d.uuid;
     if (Array.isArray(m.content)) for (const b of m.content) {
-      if (b?.type === "tool_use") uses.set(b.id, { name: b.name, input: b.input ?? {}, ts });
-      else if (b?.type === "text" && b.text) lastText = b.text;
+      if (b?.type === "tool_use") {
+        uses.set(b.id, { name: b.name, input: b.input ?? {}, ts });
+        if (b.name === HANDBACK_TOOL && typeof b.input?.message === "string" && b.input.message) lastText = b.input.message;
+      } else if (b?.type === "text" && b.text) lastText = b.text;
     }
     if (calls.has(id)) continue;
     const u = m.usage;
@@ -160,7 +177,7 @@ export function agentCard(p) {
     }
     if (u.name === "Bash" && typeof u.input.command === "string") {
       const cmd = u.input.command.trim();
-      if (!READ_BASH.test(cmd) || /[>]|\brm\b|\bmv\b|\bnpm (i|install|run)\b|\bgit (commit|push|add|checkout|reset|merge|rebase)\b/.test(cmd)) readOnly = false;
+      if (!readOnlyBash(cmd)) readOnly = false;
       if (/\bsleep\s+\d/.test(cmd)) polls++;
       bashSame.set(cmd, (bashSame.get(cmd) ?? 0) + 1);
       if (u.result?.error) fails.set(cmd, (fails.get(cmd) ?? 0) + 1);
