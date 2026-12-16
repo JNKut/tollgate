@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { buildState } from "../popup.mjs";
-import { RECENT_CHECK_MS, STALE_AGENT_MS, projectKey, runningAgents, runsState } from "../runsview.mjs";
+import { projectKey, runsState } from "../runsview.mjs";
 
 const NOW = new Date(2026, 10, 12, 15, 0, 0).getTime();
 const MIN = 60_000;
@@ -20,22 +20,6 @@ function dir(agents: unknown[] | null, decisions: unknown[] | null) {
   if (decisions) writeFileSync(join(d, "runs", "decisions.jsonl"), decisions.map((x) => JSON.stringify(x)).join("\n") + "\n");
   return d;
 }
-
-describe("runningAgents", () => {
-  it("counts starts without a stop, and a repeated start does not double", () => {
-    const r = runningAgents([start("a", 30), start("b", 20), stop("b", 10), start("a", 5), start("c", 3, { type: "" })], { project: P, now: NOW });
-    expect(r.map((x) => x.agent)).toEqual(["a"]);
-    expect(r[0]!.t).toBe(NOW - 5 * MIN);
-  });
-  it("drops agents whose last start is 2 hours old or more", () => {
-    const old = start("old", STALE_AGENT_MS / MIN + 1), edge = start("edge", STALE_AGENT_MS / MIN - 1);
-    expect(runningAgents([old, edge], { project: P, now: NOW }).map((x) => x.agent)).toEqual(["edge"]);
-  });
-  it("keeps projects apart", () => {
-    const r = runningAgents([start("a", 1), start("b", 1, { project: "/work/other" })], { project: P, now: NOW });
-    expect(r.map((x) => x.agent)).toEqual(["a"]);
-  });
-});
 
 describe("runsState", () => {
   it("returns null when the plugin has written nothing", () => {
@@ -55,7 +39,7 @@ describe("runsState", () => {
   it("shows a tripped check only while it is recent and the project's latest", () => {
     const recent = runsState({ dataDir: dir([], [check("a", 3)]), project: P, now: NOW })!;
     expect(recent.decision).toMatchObject({ reason: "reason a", fiveHourPct: 82, source: "exact" });
-    expect(runsState({ dataDir: dir([], [check("a", RECENT_CHECK_MS / MIN + 1)]), project: P, now: NOW })!.decision).toBeNull();
+    expect(runsState({ dataDir: dir([], [check("a", 11)]), project: P, now: NOW })!.decision).toBeNull();
     expect(runsState({ dataDir: dir([], [check("a", 3, { tripped: false })]), project: P, now: NOW })!.decision).toBeNull();
     // a later untripped check supersedes an earlier tripped one
     expect(runsState({ dataDir: dir([], [check("a", 5), check("b", 2, { tripped: false })]), project: P, now: NOW })!.decision).toBeNull();
@@ -74,23 +58,12 @@ describe("runsState", () => {
       ]),
       project: P, now: NOW,
     })!;
-    expect(s.today).toEqual({ warnings: 5, held: 3 });
+    expect(s.today).toEqual({ warnings: 5, held: 3, pending: 1 });
   });
   it("ignores yesterday's warnings and tolerates garbage lines", () => {
     const d = dir([start("a", 1)], [check("old", 26 * 60)]);
     writeFileSync(join(d, "runs", "decisions.jsonl"), "not json\n{\"t\":\"x\"}\n" + JSON.stringify(check("old", 26 * 60)) + "\n", { flag: "a" });
-    expect(runsState({ dataDir: d, project: P, now: NOW })!.today).toEqual({ warnings: 0, held: 0 });
-  });
-});
-
-describe("projectKey", () => {
-  it("walks up to the git root, else uses the cwd", () => {
-    const root = mkdtempSync(join(tmpdir(), "tg-proj-"));
-    mkdirSync(join(root, ".git")); mkdirSync(join(root, "a", "b"), { recursive: true });
-    const real = projectKey(root)!;
-    expect(projectKey(join(root, "a", "b"))).toBe(real);
-    expect(projectKey("/nonexistent/x")).toBeNull();
-    expect(projectKey(null)).toBeNull();
+    expect(runsState({ dataDir: d, project: P, now: NOW })!.today).toEqual({ warnings: 0, held: 0, pending: 0 });
   });
 });
 

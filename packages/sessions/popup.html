@@ -833,7 +833,7 @@ function renderAgents(st) {
     html += `</ul>`;
   }
   const t = r.today;
-  if (t && t.warnings > 0) html += `<div class="tally num">Warnings today: ${t.warnings} · held: ${t.held}</div>`;
+  if (t && t.warnings > 0) html += `<div class="tally num">Warnings today: ${t.warnings} · held: ${t.held}${t.pending ? ` · waiting on you: ${t.pending}` : ""}</div>`;
   el.innerHTML = html + `</section>`;
 }
 
