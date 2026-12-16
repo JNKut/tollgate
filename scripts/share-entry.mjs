@@ -52,16 +52,19 @@ const kickstart = () => spawnSync("launchctl", ["kickstart", `gui/${process.getu
 /**
  * What double-clicking the Mac app does: make sure Tollgate starts at login, make sure the
  * server running now is this version (an update replaces an older one), then open the window.
+ * With { login: false } (`open`, what the Claude Code plugin runs) it adds no login item, and it
+ * replaces a running server only when that one is older, so a newer download keeps running.
  */
-async function runApp() {
+async function runApp({ login = true } = {}) {
   mkdirSync(HOME, { recursive: true, mode: 0o700 });
-  setupLib.installLogin(setup); // on macOS this also starts the server the first time
+  if (login) setupLib.installLogin(setup); // on macOS this also starts the server the first time
   let running = await get("/api/ping") === "tollgate-popup";
-  if (running && (await get("/api/version")) !== VERSION) {
+  const theirs = running ? await get("/api/version") : null;
+  if (running && theirs !== VERSION && (login || isOlder(theirs, VERSION))) {
     await post("/api/quit");
     for (let i = 0; i < 20 && running; i++) { await sleep(250); running = await get("/api/ping") === "tollgate-popup"; }
   }
-  if (!running && !(process.platform === "darwin" && kickstart())) {
+  if (!running && !(login && process.platform === "darwin" && kickstart())) {
     spawn(process.execPath, [SELF, "popup", "--no-open"], { detached: true, stdio: "ignore" }).unref();
   }
   for (let i = 0; i < 40; i++) {
@@ -70,6 +73,12 @@ async function runApp() {
   }
   console.error(`Tollgate didn't start. See ${join(HOME, "popup.log")}.`);
   process.exit(1);
+}
+
+/** Versions are build times (ISO strings); "dev" and unknown ones are never replaced by `open`. */
+function isOlder(theirs, ours) {
+  const a = Date.parse(theirs ?? ""), b = Date.parse(ours);
+  return Number.isFinite(a) && Number.isFinite(b) && a < b;
 }
 
 const has = (name) => rest.includes(`--${name}`);
@@ -86,6 +95,8 @@ const HELP = `Tollgate: see what your Claude Code and Cowork sessions cost, and 
   node tollgate.mjs canary          run the canary tests once (needs an Anthropic API key)
   node tollgate.mjs analyze         print the drift report for your canary runs
   node tollgate.mjs app             start at login, then open the window (what the Mac app runs)
+  node tollgate.mjs open            start in the background if needed and open the window (no login item)
+  node tollgate.mjs stop            stop the background server (start-at-login, if on, starts it again next login)
   node tollgate.mjs uninstall       stop it, and remove its login item, scheduled checks, model hint and switch guard
   node tollgate.mjs feedback        open a GitHub issue to report a problem or suggest something
   node tollgate.mjs hint tip        before a prompt is sent, say when a cheaper model would do (see below)
@@ -120,6 +131,15 @@ switch (cmd) {
   case "app":
     await runApp();
     break;
+  case "open":
+    await runApp({ login: false });
+    break;
+  case "stop": {
+    const running = await get("/api/ping") === "tollgate-popup";
+    if (running) await post("/api/quit");
+    console.log(running ? "Stopped the Tollgate dashboard." : "The Tollgate dashboard wasn't running.");
+    break;
+  }
   case "uninstall":
     setupLib.removeChecks();
     setupLib.removeLogin();

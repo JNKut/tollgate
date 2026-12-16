@@ -13,6 +13,7 @@ Makes multi-agent runs cheaper, not just visible: it grades every agent, tells y
 - **A brief for every new agent** (SubagentStart): keep the final report short, read each file once, don't poll, which files sibling agents are already reading, and what past agents of its type wasted.
 - **`/tollgate:tollgate-split <work>`**: before fanning out, Claude lists the tasks and the files each touches; Tollgate groups tasks that share files into one agent, marks read-only groups for Haiku, and says how many to run at once and how many to queue.
 - **`/tollgate:tollgate-optimize [models|brief|fold|all on|off]`**: shows what it has learned per agent type and turns each optimization on or off (all on by default).
+- **`/tollgate:tollgate-dashboard [stop|statusline]`** (optional): opens the Tollgate dashboard, see [Dashboard](#dashboard-optional).
 - **`/tollgate:tollgate-run`**: prints which agents ran in this project (last 6 hours), each one's type, duration and API-equivalent cost, parent / subagent / combined totals, warnings shown and launches held, where the limit data came from and how fresh it is, then an efficiency section: each agent's grade and why, pairs of agents that read the same files (one could have done both), what Haiku would have saved, and how the launch advice went.
 
 Dollar figures are **API-equivalent** (token usage at API prices), not what your plan is billed.
@@ -42,13 +43,32 @@ From GitHub: `claude plugin marketplace add JNKut/tollgate`, then `claude plugin
 
 Check the plugin with `claude plugin validate ./plugin`.
 
+## Dashboard (optional)
+
+The plugin works on its own: everything above runs from the hooks and the slash commands, and you don't need the dashboard. If you'd like a window next to your work, run:
+
+```
+/tollgate:tollgate-dashboard
+```
+
+It starts the dashboard in the background and opens it. The dashboard reads the same `~/.tollgate/` data the plugin writes, so its Agents section shows the agents the plugin tracked, with their cost, grade and the launch advice. It also shows context size, cache countdown, session cost and plan limits for whichever Claude Code or Cowork session you used last. Like the plugin, it runs locally and sends nothing anywhere.
+
+- `/tollgate:tollgate-dashboard stop` stops it.
+- `/tollgate:tollgate-dashboard statusline` prints the status line setting (see [below](#live-limit-data-status-line)).
+
+The dashboard ships inside the plugin (`plugin/dashboard/tollgate.mjs`, about 1 MB) but nothing runs it until you use the command. The first time, the command copies it to `~/.tollgate/tollgate.mjs`, because the plugin's own folder changes with each plugin version, and the dashboard's start-at-login setting and the status line need a path that stays put. Updating the plugin updates that copy the next time you run the command.
+
+It's the same program as **[tollgate-download](https://github.com/JNKut/tollgate-download)** (a single `tollgate.mjs`, or a Mac app you double-click), so if you already use that you can skip the command: both read the same data. If both are installed, the command leaves a newer running dashboard alone and replaces an older one.
+
 ## Live limit data (status line)
 
-A plugin can't install a status line. Plan-limit data comes from Tollgate's status line, which saves a snapshot to `~/.tollgate/limits.jsonl`. Without it the plugin still works but falls back to counting running agents. Set it up as described under "Live status line" in the repo's top-level README:
+A plugin can't install a status line. Plan-limit data comes from Tollgate's status line, which saves a snapshot to `~/.tollgate/limits.jsonl`. Without it the plugin still works but falls back to counting running agents. The easiest way to get it: run `/tollgate:tollgate-dashboard statusline` and add the line it prints to `~/.claude/settings.json`. It looks like this:
 
 ```json
-"statusLine": { "type": "command", "command": "node /path/to/tollgate/packages/sessions/statusline.mjs" }
+"statusLine": { "type": "command", "command": "node \"/Users/you/.tollgate/tollgate.mjs\" statusline" }
 ```
+
+With [tollgate-download](https://github.com/JNKut/tollgate-download), use `node ~/tollgate.mjs statusline`; from a clone of this repo, `node /path/to/tollgate/packages/sessions/statusline.mjs`. All three do the same.
 
 Limit data older than 30 minutes is ignored.
 

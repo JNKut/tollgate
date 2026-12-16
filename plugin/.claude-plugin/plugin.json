@@ -1,8 +1,8 @@
 {
   "name": "tollgate",
   "displayName": "Tollgate",
-  "version": "0.2.0",
-  "description": "Grades every subagent, advises how to split work and how many agents to run at once, offers Haiku for read-only agents (always asks), and warns before your plan limit runs out. Local only; stores no prompt text.",
+  "version": "0.3.0",
+  "description": "Grades every subagent, advises how to split work and how many agents to run at once, offers Haiku for read-only agents (always asks), and warns before your plan limit runs out. Optional dashboard window (/tollgate-dashboard). Local only; stores no prompt text.",
   "author": {
     "name": "Tollgate"
   },
