@@ -300,8 +300,11 @@ export function formatSummary(s) {
   }
   out.push("");
   out.push(`Parent session: ${s.parent ? fmtUsd(s.parent.usd) : "n/a (transcript not found)"} API-equivalent`);
-  out.push(`Subagents (${s.subagents.count}): ${fmtUsd(s.subagents.usd)} API-equivalent${s.subagents.costed < s.subagents.count ? ` (${s.subagents.count - s.subagents.costed} without a transcript, not counted)` : ""}`);
-  out.push(`Combined: ${fmtUsd(s.combined.usd)} API-equivalent${s.combined.complete ? "" : " (partial)"}`);
+  const noSubCost = s.subagents.count > 0 && s.subagents.costed === 0;
+  out.push(`Subagents (${s.subagents.count}): ${noSubCost ? "n/a (no transcripts found)" : `${fmtUsd(s.subagents.usd)} API-equivalent`}${!noSubCost && s.subagents.costed < s.subagents.count ? ` (${s.subagents.count - s.subagents.costed} without a transcript, not counted)` : ""}`);
+  // nothing costed at all: say so rather than print a misleading $0.000
+  if (!s.parent && (s.subagents.costed === 0)) out.push("Combined: n/a (no transcripts found)");
+  else out.push(`Combined: ${fmtUsd(s.combined.usd)} API-equivalent${s.combined.complete ? "" : " (partial)"}`);
   out.push("");
   out.push(`Warnings shown: ${s.warnings} · launches held: ${s.held}${s.pending ? ` · ${s.pending} still waiting on an answer` : ""} · launches checked: ${s.checks}`);
   if (s.limit) out.push(`Plan limit: 5-hour ${s.limit.fiveHourPct}% used, source ${s.limit.source === "claude-code" ? "Claude Code status line (exact)" : "Claude app (estimated)"}, updated ${dur(s.limit.ageMs)} ago${s.limit.ageMs > LIMIT_FRESH_MS ? " (stale, not used for warnings)" : ""}`);

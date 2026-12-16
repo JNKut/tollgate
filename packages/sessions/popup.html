@@ -132,7 +132,7 @@
   summary .sum { margin-left: auto; flex: none; color: var(--muted); font-size: var(--t-sm); white-space: nowrap; display: flex; align-items: center; gap: 4px; min-width: 0; }
   details.sec[open] > summary .sum { color: var(--muted); }
   details.sec > summary:has(.sum.long) { flex-wrap: wrap; row-gap: 0; }
-  summary .sum.long { flex: 1 0 100%; margin: -2px 0 0 19px; white-space: normal; text-align: left; line-height: 1.35; font-size: var(--t-xs); }
+  summary .sum.long { flex: 1 0 calc(100% - 19px); max-width: calc(100% - 19px); margin: -2px 0 0 19px; white-space: normal; text-align: left; line-height: 1.35; font-size: var(--t-xs); }
   summary .sum .i { color: var(--warn); }
   .body { padding: 0 12px 12px 31px; }
 
