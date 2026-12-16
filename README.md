@@ -6,6 +6,17 @@ LLM providers update models quietly. Your app's answers drift (more refusals, br
 
 Status: Phase A (tracker core). See [PLAN.md](PLAN.md).
 
+## Claude Code plugin: think before the next agent (prototype)
+
+For people who run several agents at once. Before Claude launches another agent, the plugin checks how many are already running in this project (across all your terminals) and how fast your 5-hour limit is going. If you're about to run out before it resets, Claude Code asks first, e.g. *"3 agents already running here · 5-hour limit 82%, on pace to run out at 4:10 PM. Launch another anyway?"* After a run, `/tollgate:tollgate-run` shows which agents ran, how long each took and its API-equivalent cost, with parent, subagent and combined totals. Everything stays on your machine, and no prompt text is stored.
+
+```
+/plugin marketplace add JNKut/tollgate
+/plugin install tollgate@tollgate-plugins
+```
+
+Out of the box it warns at 3 running agents. Limit-aware warnings need the [Tollgate status line](#claude-code-token-report-and-live-status-line). Details: [plugin/README.md](plugin/README.md).
+
 ## Quick start
 
 ```bash

@@ -32,7 +32,7 @@ claude plugin install tollgate@tollgate-plugins
 
 (Inside a session: `/plugin marketplace add .` then `/plugin install tollgate@tollgate-plugins`.) Run `/reload-plugins` after edits.
 
-Later, from GitHub: `claude plugin marketplace add <owner>/<repo>`, then `claude plugin install tollgate@tollgate-plugins`.
+From GitHub: `claude plugin marketplace add JNKut/tollgate`, then `claude plugin install tollgate@tollgate-plugins`. (Inside a session: `/plugin marketplace add JNKut/tollgate` then `/plugin install tollgate@tollgate-plugins`.)
 
 Check the plugin with `claude plugin validate ./plugin`.
 
