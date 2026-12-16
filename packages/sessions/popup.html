@@ -112,6 +112,10 @@
   .agents li { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: var(--t-sm); min-width: 0; }
   .agents li span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .agents li .m { color: var(--muted); white-space: nowrap; }
+  .agents .room { padding: 2px 12px 8px 34px; color: var(--muted); font-size: var(--t-xs); }
+  .agents .sub { padding: 8px 12px 2px; color: var(--muted); font-size: var(--t-xs); font-weight: 600; border-top: 1px solid var(--line); }
+  .agents .grade { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58%; flex-shrink: 0; font-size: var(--t-xs); font-weight: 600; }
+  .agents .grade.good { color: var(--ok); } .agents .grade.fair { color: var(--warn); } .agents .grade.poor { color: var(--bad); }
   .agents .tally { padding: 6px 12px 9px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--t-xs); }
   .agents .decision + .tally { border-top: 0; }
 
@@ -818,10 +822,12 @@ const runAge = (ms) => { const m = Math.floor(ms / 60000); return m < 1 ? "<1 mi
  * Multi-agent block under the top bar: agents running in this project, the one warning to act on (if the
  * latest queue check tripped in the last 10 minutes), and a small tally. Absent when there's nothing to show.
  */
+const GRADE_LABEL = { good: "efficient", fair: "some waste", poor: "wasteful" };
+const FLAG_LABEL = { reread: "re-reads", retry: "retries", poll: "polling", bigreport: "long report", bigcontext: "huge context", lowcache: "low cache" };
 function renderAgents(st) {
   const r = st.runs;
   const el = $("agents");
-  if (!r || (!r.running?.length && !r.decision)) { el.innerHTML = ""; return; }
+  if (!r || (!r.running?.length && !r.decision && !r.recent?.length)) { el.innerHTML = ""; return; }
   const n = r.running.length;
   const proj = esc(r.project ? r.project.split("/").filter(Boolean).pop() : st.session?.project);
   let html = `<section class="agents" aria-label="Agents">`;
@@ -830,6 +836,15 @@ function renderAgents(st) {
     html += `<div class="head">${icon("activity", "sm")}<span>${n} agent${n > 1 ? "s" : ""} running in ${proj}</span></div><ul>`;
     html += r.running.slice(0, 6).map((a) => `<li><span title="${esc(a.type)}">${esc(a.type)}</span><span class="m num">${esc(runAge(Date.now() - a.t))}</span></li>`).join("");
     if (n > 6) html += `<li><span>+${n - 6} more</span></li>`;
+    html += `</ul>`;
+  }
+  if (r.room && (n || r.decision)) html += `<div class="room num">${r.room.pace ? "No room for more agents: at this pace the 5-hour limit runs out before it resets" : `Room for about ${r.room.more} more at once before 80% of your 5-hour limit`}</div>`;
+  if (r.recent?.length) {
+    html += `<div class="sub">Finished today · efficiency</div><ul>`;
+    html += r.recent.map((c) => {
+      const why = c.flags.map((f) => FLAG_LABEL[f] ?? f).join(", ");
+      return `<li title="${esc(why || "no waste found")}"><span>${esc(c.type)} · ${esc(c.model)}${c.usd != null ? ` · ${usd(c.usd)}` : ""}</span><span class="grade ${esc(c.grade)}">${GRADE_LABEL[c.grade] ?? ""}${why ? `: ${esc(why)}` : ""}</span></li>`;
+    }).join("");
     html += `</ul>`;
   }
   const t = r.today;

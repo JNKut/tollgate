@@ -1,12 +1,14 @@
 {
   "name": "tollgate-plugins",
   "description": "Tollgate: usage and limit tooling for Claude Code",
-  "owner": { "name": "Tollgate" },
+  "owner": {
+    "name": "Tollgate"
+  },
   "plugins": [
     {
       "name": "tollgate",
       "source": "./plugin",
-      "description": "Warns before you launch another agent when your plan limit is tight, and shows which agents drove usage. Local only."
+      "description": "Makes multi-agent runs cheaper: grades each agent, advises split vs merge and how many to run at once, offers Haiku for read-only agents (always asks), and warns before your plan limit runs out. Local only."
     }
   ]
 }

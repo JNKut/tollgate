@@ -88,3 +88,21 @@ describe("buildState runs block and the page", () => {
     expect(html).toContain('id="agents"');
   });
 });
+
+describe("runsState: efficiency", () => {
+  const card = (agent: string, minAgo: number, over: Record<string, unknown> = {}) => ({ v: 1, t: NOW - minAgo * MIN, kind: "card", agent, session: "s1", project: P, type: "Explore", model: "claude-sonnet-5-5", requests: 4, usd: 0.5, haikuUsd: 0.04, durationMs: 60_000, readOnly: true, grade: "fair", flags: ["reread"], cacheShare: 0.7, peakCtx: 20_000, resultTokens: 200, ...over });
+  it("lists today's report cards here, newest first, and how many more fit", () => {
+    const d = dir([start("a", 5)], null);
+    writeFileSync(join(d, "runs", "cards.jsonl"), [card("old", 60 * 20), card("x", 30), card("y", 10, { grade: "good", flags: [] }), card("other", 5, { project: "/elsewhere" })].map((x) => JSON.stringify(x)).join("\n") + "\n");
+    writeFileSync(join(d, "runs", "calib.json"), JSON.stringify({ v: 1, t: NOW - MIN, pctPerUsd: 4 }));
+    const limits = { source: "claude-code", ageMs: 1000, fiveHour: { pct: 40, resetsAt: NOW + 3600_000, eta: null } };
+    const r = runsState({ dataDir: d, project: P, now: NOW, limits })!;
+    expect(r.recent.map((c) => [c.agent, c.model, c.grade])).toEqual([["y", "Sonnet", "good"], ["x", "Sonnet", "fair"]]);
+    expect(r.room).toEqual({ more: 8, perAgentPct: 2 }); // (80 - 40) / (0.5 × 4) = 20, capped at 8
+  });
+  it("saves the panel's 5-hour measurement as the hooks' calibration", () => {
+    const d = dir([start("a", 5)], null);
+    runsState({ dataDir: d, project: P, now: NOW, attribution: { fiveHour: { pct: 30, totalUsd: 10, approx: false } } });
+    expect(JSON.parse(readFileSync(join(d, "runs", "calib.json"), "utf8")).pctPerUsd).toBe(3);
+  });
+});

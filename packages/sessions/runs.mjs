@@ -104,18 +104,29 @@ export function logAgentEvent(dataDir, { ev, project, session, agent, type }, no
   return true;
 }
 
-export function logCheck(dataDir, { id, project, session, running, advice }, now = Date.now()) {
+/**
+ * One PreToolUse check. `extra` (optional, from efficiency.mjs) adds: type, verdict ("alongside"|"fold"|"wait"|"too-many"),
+ * capacity (more agents that fit, or null), suggest ("haiku"|null), overlap (shared names count).
+ */
+export function logCheck(dataDir, { id, project, session, running, advice, extra = null }, now = Date.now()) {
+  const x = extra ? {
+    type: cleanType(extra.type), verdict: typeof extra.verdict === "string" ? extra.verdict : null,
+    capacity: Number.isFinite(extra.capacity) ? extra.capacity : null, suggest: extra.suggest === "haiku" ? "haiku" : null,
+    overlap: Number.isFinite(extra.overlap) ? extra.overlap : 0,
+  } : {};
   appendEntry(dataDir, DECISIONS_FILE, {
     kind: "check", id: cleanId(id), project, session: cleanId(session), running,
     fiveHourPct: advice.fiveHourPct, etaMs: advice.etaMs, resetsAt: advice.resetsAt, source: advice.source,
-    tripped: advice.tripped, reason: advice.reason,
+    tripped: advice.tripped, reason: advice.reason, ...x,
   }, now);
 }
 
-export function logOutcome(dataDir, { id, outcome = "launched" }, now = Date.now()) {
+/** PostToolUse on Agent: it launched. `model` (resolved) and `agent` id when Claude Code reports them. */
+export function logOutcome(dataDir, { id, outcome = "launched", model = null, agent = null }, now = Date.now()) {
   const i = cleanId(id);
   if (!i) return false;
-  appendEntry(dataDir, DECISIONS_FILE, { kind: "outcome", id: i, outcome }, now);
+  const m = typeof model === "string" && /^[A-Za-z0-9._\[\]-]{1,64}$/.test(model) ? model : null;
+  appendEntry(dataDir, DECISIONS_FILE, { kind: "outcome", id: i, outcome, ...(m ? { model: m } : {}), ...(cleanId(agent) ? { agent: cleanId(agent) } : {}) }, now);
   return true;
 }
 
@@ -248,7 +259,7 @@ export function runSummary({ project, session, since = 0, dataDir = defaultDataD
     agents.push({
       agent: a.agent, session: a.session, type: a.type, start: a.start, stop: a.stop,
       durationMs: stale ? null : a.durationMs, status: running ? "running" : stale ? "no stop seen" : "done",
-      usd: cost ? cost.usd : null, calls: cost ? cost.calls : null, unpriced: cost?.unpriced ?? 0,
+      usd: cost ? cost.usd : null, calls: cost ? cost.calls : null, unpriced: cost?.unpriced ?? 0, file,
     });
   }
   agents.sort((x, y) => x.start - y.start);

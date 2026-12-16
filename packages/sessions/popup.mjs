@@ -237,6 +237,7 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
 
   const p = pick.parsed;
   const live = liveStatus(p, now);
+  const attribution = (() => { try { return attributionState(roots, limits, now); } catch { return null; } })();
   const parts = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, total: 0 };
   const unpriced = new Set();
   for (const c of p.calls) {
@@ -284,9 +285,9 @@ export function buildState(roots, { session = null, now = Date.now(), ctxWarn = 
     whatIf: [100_000, 200_000, 300_000].map((t) => compactionWhatIf(p.calls, t)),
     topPrompts: [...prompts].sort((a, b) => b.usd - a.usd).slice(0, 5),
     health: health(live.empty ? null : live.model),
-    attribution: (() => { try { return attributionState(roots, limits, now); } catch { return null; } })(),
+    attribution,
     // multi-agent runs for this session's project (null when the plugin has written nothing)
-    runs: (() => { try { return pick.app === "Cowork" || !dataDir ? null : runsState({ dataDir, project: projectKey(pick.parsed.cwd), now }); } catch { return null; } })(),
+    runs: (() => { try { return pick.app === "Cowork" || !dataDir ? null : runsState({ dataDir, project: projectKey(pick.parsed.cwd), now, limits, attribution }); } catch { return null; } })(),
   };
 }
 

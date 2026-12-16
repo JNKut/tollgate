@@ -6,16 +6,16 @@ LLM providers update models quietly. Your app's answers drift (more refusals, br
 
 Status: Phase A (tracker core). See [PLAN.md](PLAN.md).
 
-## Claude Code plugin: think before the next agent (prototype)
+## Claude Code plugin: cheaper multi-agent runs (prototype)
 
-For people who run several agents at once. Before Claude launches another agent, the plugin checks how many are already running in this project (across all your terminals) and how fast your 5-hour limit is going. If you're about to run out before it resets, Claude Code asks first, e.g. *"3 agents already running here · 5-hour limit 82%, on pace to run out at 4:10 PM. Launch another anyway?"* After a run, `/tollgate:tollgate-run` shows which agents ran, how long each took and its API-equivalent cost, with parent, subagent and combined totals. Everything stays on your machine, and no prompt text is stored.
+For people who run several agents at once. Tollgate grades every subagent (cost, model, cache use, and waste such as re-reading files, polling loops or huge reports) and passes the lesson back to Claude. Before each new agent it checks whether the task overlaps one that's already running (one agent could do both), how many more agents your 5-hour limit can take at once, and whether look-up work could run on Haiku, which it always asks you about first. If you're about to run out before the limit resets, it asks before launching, e.g. *"3 agents already running here · 5-hour limit 82%, on pace to run out at 4:10 PM. Launch another anyway?"* `/tollgate:tollgate-split` plans how to group tasks into agents; `/tollgate:tollgate-run` shows what each agent cost and how efficient it was. Everything stays on your machine, and no prompt text is stored.
 
 ```
 /plugin marketplace add JNKut/tollgate
 /plugin install tollgate@tollgate-plugins
 ```
 
-Out of the box it warns at 3 running agents. Limit-aware warnings need the [Tollgate status line](#claude-code-token-report-and-live-status-line). Details: [plugin/README.md](plugin/README.md).
+Out of the box it warns at 3 running agents. Limit-aware warnings and the "how many at once" estimate need the [Tollgate status line](#claude-code-token-report-and-live-status-line). Details: [plugin/README.md](plugin/README.md).
 
 ## Quick start
 

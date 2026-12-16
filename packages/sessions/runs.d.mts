@@ -29,14 +29,14 @@ export function readAgents(dataDir?: string): AgentEvent[];
 export function readDecisions(dataDir?: string): Decision[];
 export function appendEntry(dataDir: string, file: string, entry: Record<string, unknown>, now?: number): void;
 export function logAgentEvent(dataDir: string, e: { ev: "start" | "stop"; project: string; session: unknown; agent: unknown; type: unknown }, now?: number): boolean;
-export function logCheck(dataDir: string, c: { id: unknown; project: string; session: unknown; running: number; advice: Advice }, now?: number): void;
-export function logOutcome(dataDir: string, o: { id: unknown; outcome?: "launched" }, now?: number): boolean;
+export function logCheck(dataDir: string, c: { id: unknown; project: string; session: unknown; running: number; advice: Advice; extra?: { type?: unknown; verdict?: string; capacity?: number | null; suggest?: "haiku" | null; overlap?: number } | null }, now?: number): void;
+export function logOutcome(dataDir: string, o: { id: unknown; outcome?: "launched"; model?: unknown; agent?: unknown }, now?: number): boolean;
 export function runningAgents(events: AgentEvent[], o: { project: string; now?: number }): string[];
 export function queueAdvice(o: { running: number; limits: Limits | null; now?: number; opts?: { pctTrip?: number; fallback?: number; freshMs?: number } }): Advice;
 export function adviceNow(o: { dataDir?: string; project: string; appDir?: string; now?: number }): { running: number; advice: Advice };
 export function decisionStats(decisions: Decision[], o?: { project?: string; since?: number; now?: number }): { checks: number; warnings: number; held: number; pending: number };
 
-export type AgentRun = { agent: string; session: string; type: string; start: number; stop: number | null; durationMs: number | null; status: "running" | "done" | "no stop seen"; usd: number | null; calls: number | null; unpriced: number };
+export type AgentRun = { agent: string; session: string; type: string; start: number; stop: number | null; durationMs: number | null; status: "running" | "done" | "no stop seen"; usd: number | null; calls: number | null; unpriced: number; file: string | null };
 export type RunSummary = {
   scope: { project?: string; session?: string }; since: number; now: number; agents: AgentRun[];
   parent: { usd: number; calls: number } | null;
