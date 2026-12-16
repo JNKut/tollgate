@@ -47,6 +47,8 @@ export type LaunchAdvice = {
 export function readTranscript(path: string): string | null;
 export function subagentTranscript(parentTranscript: unknown, agentId: unknown): string | null;
 export function readMeta(transcriptPath: string): Record<string, any> | null;
+/** True when every part of a Bash command (split on &&, ||, ;, |) is a read command or a `cd`, and nothing in it writes. */
+export function readOnlyBash(command: unknown): boolean;
 export function profileTranscript(text: string): Profile;
 export function agentCard(p: Profile): Card;
 export function cardRecord(card: Card, ids: { agent: string; session: string; project: string; type: string }): Omit<CardRecord, "v" | "t">;

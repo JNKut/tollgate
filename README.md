@@ -17,6 +17,8 @@ For people who run several agents at once. Tollgate grades every subagent (cost,
 
 Out of the box it warns at 3 running agents. Limit-aware warnings and the "how many at once" estimate need the [Tollgate status line](#claude-code-token-report-and-live-status-line). Details: [plugin/README.md](plugin/README.md).
 
+**Dashboard (optional):** the plugin works on its own. For a window that shows the agents the plugin tracked, plus session costs, cache countdown and plan limits, run `/tollgate:tollgate-dashboard`; `/tollgate:tollgate-dashboard statusline` prints the status line setting. Without the plugin, get the same dashboard from **[tollgate-download](https://github.com/JNKut/tollgate-download)** (one `tollgate.mjs` file, or a Mac app).
+
 ## Quick start
 
 ```bash
